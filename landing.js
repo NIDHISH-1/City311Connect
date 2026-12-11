@@ -68,6 +68,7 @@ function svgEl(tag, attrs = {}) {
 
 function initNav() {
   const nav = document.getElementById("site-nav");
+  if (!nav) return;
   const toggle = document.getElementById("nav-toggle");
   const links = document.getElementById("nav-links");
 
@@ -106,7 +107,7 @@ function curvedPath(a, b, bend) {
   return `M ${a.x} ${a.y} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${b.x} ${b.y}`;
 }
 
-function initCityMap() {
+export function initCityMap() {
   const markerMap = new Map(MARKERS.map(m => [m.id, m]));
   const connLayer = document.getElementById("map-connections");
   const particleLayer = document.getElementById("map-particles");
@@ -169,10 +170,14 @@ function initCityMap() {
     tipTitle.textContent = marker.category;
     tipMeta.textContent = `${marker.borough} · ${marker.agency} (simulated position)`;
 
-    const leftPct = Math.max(18, Math.min(82, (marker.x / 640) * 100));
-    const topPct = Math.max(22, Math.min(88, (marker.y / 560) * 100));
+    const leftPct = Math.max(20, Math.min(80, (marker.x / 640) * 100));
+    const topPct = Math.max(8, Math.min(88, (marker.y / 560) * 100));
+    const flipBelow = marker.y < 145;
     tooltip.style.left = leftPct + "%";
     tooltip.style.top = topPct + "%";
+    tooltip.style.transform = flipBelow
+      ? "translate(-50%, 16px)"
+      : "translate(-50%, calc(-100% - 14px))";
     tooltip.hidden = false;
   };
 
@@ -311,7 +316,7 @@ function initScrollReveals() {
   els.forEach(el => observer.observe(el));
 }
 
-async function hydrateSampleStats() {
+export async function hydrateSampleStats() {
   try {
     const res = await fetch("data/requests.csv");
     if (!res.ok) return;
@@ -366,8 +371,10 @@ async function hydrateSampleStats() {
   }
 }
 
-initNav();
-initCityMap();
-initParallax();
-initScrollReveals();
-hydrateSampleStats();
+if (document.getElementById("hero")) {
+  initNav();
+  initCityMap();
+  initParallax();
+  initScrollReveals();
+  hydrateSampleStats();
+}
