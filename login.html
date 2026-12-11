@@ -159,96 +159,202 @@
       </div>
     </section>
 
-    <section class="login-panel" aria-label="Authority sign in">
+    <section class="login-panel" aria-label="Portal sign in">
       <div class="login-card glass-panel" id="login-card">
-        <div class="login-card-header">
-          <span class="tag-pill">Demo Gate</span>
-          <h2>Authority Portal</h2>
-          <p class="login-subtitle">Sign in to access city operations intelligence.</p>
+        <div class="role-switch" role="tablist" aria-label="Select portal role">
+          <button type="button" role="tab" id="role-resident" class="role-tab" aria-selected="false" aria-controls="panel-resident">Resident</button>
+          <button type="button" role="tab" id="role-authority" class="role-tab is-active" aria-selected="true" aria-controls="panel-authority">Authority</button>
         </div>
 
-        <form id="login-form" class="login-form" novalidate>
-          <div class="field-group">
-            <label for="authority-id">Authority ID / Email</label>
-            <div class="input-frame">
-              <input
-                id="authority-id"
-                name="authorityId"
-                type="text"
-                inputmode="email"
-                autocomplete="username"
-                placeholder="authority@city311.demo"
-                aria-describedby="id-error"
-                required
-              >
-              <span class="focus-line" aria-hidden="true"></span>
+        <div id="panel-authority" role="tabpanel" aria-labelledby="role-authority">
+          <div class="login-card-header">
+            <span class="tag-pill">Demo Gate</span>
+            <h2>Authority Portal</h2>
+            <p class="login-subtitle">Sign in to access city operations intelligence.</p>
+          </div>
+
+          <form id="login-form" class="login-form" novalidate>
+            <div class="field-group">
+              <label for="authority-id">Authority ID / Email</label>
+              <div class="input-frame">
+                <input
+                  id="authority-id"
+                  name="authorityId"
+                  type="text"
+                  inputmode="email"
+                  autocomplete="username"
+                  placeholder="authority@city311.demo"
+                  aria-describedby="id-error"
+                  required
+                >
+                <span class="focus-line" aria-hidden="true"></span>
+              </div>
+              <p class="field-error" id="id-error" aria-live="polite" hidden></p>
             </div>
-            <p class="field-error" id="id-error" hidden></p>
-          </div>
 
-          <div class="field-group">
-            <label for="authority-password">Password</label>
-            <div class="input-frame has-toggle">
-              <input
-                id="authority-password"
-                name="password"
-                type="password"
-                autocomplete="current-password"
-                placeholder="Enter demo password"
-                aria-describedby="password-error"
-                required
-              >
-              <button
-                type="button"
-                id="toggle-password"
-                class="toggle-pw"
-                aria-pressed="false"
-                aria-label="Show password"
-              >
-                Show
-              </button>
-              <span class="focus-line" aria-hidden="true"></span>
+            <div class="field-group">
+              <label for="authority-password">Password</label>
+              <div class="input-frame has-toggle">
+                <input
+                  id="authority-password"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="Enter demo password"
+                  aria-describedby="password-error"
+                  required
+                >
+                <button
+                  type="button"
+                  id="toggle-password"
+                  class="toggle-pw"
+                  aria-pressed="false"
+                  aria-label="Show password"
+                >
+                  Show
+                </button>
+                <span class="focus-line" aria-hidden="true"></span>
+              </div>
+              <p class="field-error" id="password-error" aria-live="polite" hidden></p>
             </div>
-            <p class="field-error" id="password-error" hidden></p>
+
+            <div class="form-row">
+              <label class="remember-check">
+                <input type="checkbox" id="remember-me">
+                <span>Remember me</span>
+              </label>
+              <span class="session-scope">Static demo session</span>
+            </div>
+
+            <div class="login-alert" id="login-error" role="alert" aria-live="polite" hidden></div>
+
+            <button type="submit" id="login-submit" class="btn-primary submit-btn">
+              <span class="btn-spinner" aria-hidden="true" hidden></span>
+              <span id="submit-label">Sign In</span>
+            </button>
+          </form>
+
+          <div class="login-success" id="login-success" role="status" aria-live="polite" hidden>
+            <div class="success-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 12.5 9.5 17 19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <h3>Demo session verified</h3>
+            <p>Opening the City311 Connect Authority Dashboard…</p>
           </div>
 
-          <div class="form-row">
-            <label class="remember-check">
-              <input type="checkbox" id="remember-me">
-              <span>Remember me</span>
-            </label>
-            <span class="session-scope">Static demo session</span>
-          </div>
-
-          <div class="login-alert" id="login-error" role="alert" hidden></div>
-
-          <button type="submit" id="login-submit" class="btn-primary submit-btn">
-            <span class="btn-spinner" aria-hidden="true" hidden></span>
-            <span id="submit-label">Sign In</span>
-          </button>
-        </form>
-
-        <div class="login-success" id="login-success" role="status" aria-live="polite" hidden>
-          <div class="success-badge" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 12.5 9.5 17 19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </div>
-          <h3>Demo session verified</h3>
-          <p>Opening the City311 Connect Authority Dashboard…</p>
+          <aside class="demo-access" aria-label="Demo access credentials">
+            <div class="demo-header">
+              <strong>Demo Access</strong>
+              <button type="button" id="fill-demo" class="fill-demo-btn">Use demo credentials</button>
+            </div>
+            <div class="demo-creds">
+              <div><span>Authority ID:</span> <code>authority@city311.demo</code></div>
+              <div><span>Password:</span> <code>City311Demo!2026</code></div>
+            </div>
+            <p class="demo-disclaimer">
+              Hackathon demonstration flow only: credentials are verified locally in your browser without a backend server and are not production authentication.
+            </p>
+          </aside>
         </div>
 
-        <aside class="demo-access" aria-label="Demo access credentials">
-          <div class="demo-header">
-            <strong>Demo Access</strong>
-            <button type="button" id="fill-demo" class="fill-demo-btn">Use demo credentials</button>
+        <div id="panel-resident" role="tabpanel" aria-labelledby="role-resident" hidden>
+          <div class="login-card-header">
+            <span class="tag-pill">Resident Access</span>
+            <h2>Resident Portal</h2>
+            <p class="login-subtitle">Submit civic service requests and track progress in this browser.</p>
           </div>
-          <div class="demo-creds">
-            <div><span>Authority ID:</span> <code>authority@city311.demo</code></div>
-            <div><span>Password:</span> <code>City311Demo!2026</code></div>
+
+          <div class="demo-notice-box" role="note">
+            Demo only. Data stays in this browser, does not sync across devices, and is not secure. Do not use a real password or personal information.
           </div>
-          <p class="demo-disclaimer">
-            Hackathon demonstration flow only: credentials are verified locally in your browser without a backend server and are not production authentication.
-          </p>
-        </aside>
+
+          <div class="subtab-bar" role="tablist" aria-label="Resident account action">
+            <button type="button" role="tab" id="subtab-signin" class="subtab-btn is-active" aria-selected="true" aria-controls="resident-login-form">Sign In</button>
+            <button type="button" role="tab" id="subtab-register" class="subtab-btn" aria-selected="false" aria-controls="resident-register-form">Register</button>
+          </div>
+
+          <form id="resident-login-form" class="login-form" novalidate>
+            <div class="field-group">
+              <label for="res-login-email">Email</label>
+              <div class="input-frame">
+                <input id="res-login-email" type="email" autocomplete="email" placeholder="resident@example.org" aria-describedby="res-login-email-error" required>
+                <span class="focus-line" aria-hidden="true"></span>
+              </div>
+              <p class="field-error" id="res-login-email-error" aria-live="polite" hidden></p>
+            </div>
+
+            <div class="field-group">
+              <label for="res-login-pw">Password</label>
+              <div class="input-frame has-toggle">
+                <input id="res-login-pw" type="password" autocomplete="current-password" placeholder="Enter your password" aria-describedby="res-login-pw-error" required>
+                <button type="button" id="res-login-toggle" class="toggle-pw" aria-pressed="false" aria-label="Show password">Show</button>
+                <span class="focus-line" aria-hidden="true"></span>
+              </div>
+              <p class="field-error" id="res-login-pw-error" aria-live="polite" hidden></p>
+            </div>
+
+            <div class="login-alert" id="res-login-error" role="alert" aria-live="polite" hidden></div>
+
+            <button type="submit" id="res-login-submit" class="btn-primary submit-btn">
+              <span class="btn-spinner" aria-hidden="true" hidden></span>
+              <span id="res-login-label">Sign In as Resident</span>
+            </button>
+          </form>
+
+          <form id="resident-register-form" class="login-form" novalidate hidden>
+            <div class="field-group">
+              <label for="res-reg-name">Full Name</label>
+              <div class="input-frame">
+                <input id="res-reg-name" type="text" autocomplete="name" placeholder="2–60 characters" aria-describedby="res-reg-name-error" required>
+                <span class="focus-line" aria-hidden="true"></span>
+              </div>
+              <p class="field-error" id="res-reg-name-error" aria-live="polite" hidden></p>
+            </div>
+
+            <div class="field-group">
+              <label for="res-reg-email">Email</label>
+              <div class="input-frame">
+                <input id="res-reg-email" type="email" autocomplete="email" placeholder="resident@example.org" aria-describedby="res-reg-email-error" required>
+                <span class="focus-line" aria-hidden="true"></span>
+              </div>
+              <p class="field-error" id="res-reg-email-error" aria-live="polite" hidden></p>
+            </div>
+
+            <div class="field-group">
+              <label for="res-reg-pw">Password</label>
+              <div class="input-frame has-toggle">
+                <input id="res-reg-pw" type="password" autocomplete="new-password" placeholder="At least 8 characters (demo only)" aria-describedby="res-reg-pw-error" required>
+                <button type="button" id="res-reg-toggle" class="toggle-pw" aria-pressed="false" aria-label="Show password">Show</button>
+                <span class="focus-line" aria-hidden="true"></span>
+              </div>
+              <p class="field-error" id="res-reg-pw-error" aria-live="polite" hidden></p>
+            </div>
+
+            <div class="field-group">
+              <label for="res-reg-confirm">Confirm Password</label>
+              <div class="input-frame">
+                <input id="res-reg-confirm" type="password" autocomplete="new-password" placeholder="Re-enter password" aria-describedby="res-reg-confirm-error" required>
+                <span class="focus-line" aria-hidden="true"></span>
+              </div>
+              <p class="field-error" id="res-reg-confirm-error" aria-live="polite" hidden></p>
+            </div>
+
+            <div class="login-alert" id="res-reg-error" role="alert" aria-live="polite" hidden></div>
+
+            <button type="submit" id="res-reg-submit" class="btn-primary submit-btn">
+              <span class="btn-spinner" aria-hidden="true" hidden></span>
+              <span id="res-reg-label">Create Resident Account</span>
+            </button>
+          </form>
+
+          <div class="login-success" id="res-success" role="status" aria-live="polite" hidden>
+            <div class="success-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 12.5 9.5 17 19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <h3 id="res-success-title">Signed in</h3>
+            <p>Opening the City311 Connect Resident Portal…</p>
+          </div>
+        </div>
       </div>
     </section>
   </main>
