@@ -1,5 +1,5 @@
 import {readRequests} from "./csv.js";
-import {asOf, boroughCompare, byBorough, daily, distinct, elapsedStats, prepare, qualityNotes, reviewGroups, sampleFacts} from "./counts.js";
+import {asOf, boroughCompare, byBorough, daily, distinct, elapsedStats, focusRows, prepare, qualityNotes, reviewGroups, sampleFacts} from "./counts.js";
 import {boroughChart, dayChart} from "./charts.js";
 
 const byId = id => document.getElementById(id);
@@ -18,6 +18,7 @@ const reviewSort = byId("review-sort");
 const compareAgency = byId("compare-agency");
 const upload = byId("upload");
 let requests = [];
+let focus = null;
 let currentPage = 0;
 let loadVersion = 0;
 let sortField = "createdStamp";
@@ -70,9 +71,12 @@ function hoursText(hours) {
 
 function requestRow(request) {
   const row = document.createElement("tr");
+  const ageText = request.unresolved && Number.isFinite(request.ageHours)
+    ? (request.ageHours / 24).toFixed(1)
+    : "—";
   const cells = [
     request.id, request.created, request.problem, request.borough, request.agency,
-    request.status, hoursText(request.elapsed),
+    request.status, hoursText(request.elapsed), ageText,
   ];
   for (const value of cells) {
     const cell = document.createElement("td");
@@ -90,7 +94,7 @@ function showTable(visible) {
   if (!rows.length) {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
-    cell.colSpan = 7;
+    cell.colSpan = 8;
     cell.className = "no-data";
     cell.textContent = "No requests to show.";
     row.append(cell);
@@ -143,9 +147,40 @@ function showReviewFirst(boroughRows) {
   const sorted = sortReviewGroups(groups, reviewSort.value);
   const bodyRows = sorted.map(group => {
     const tr = document.createElement("tr");
+    const groupProblem = byProblem ? group.problem : null;
+    const isActive = focus !== null && focus.agency === group.agency && focus.problem === groupProblem;
+    if (isActive) tr.className = "active-focus";
+
+    const activateGroup = () => {
+      focus = {agency: group.agency, problem: groupProblem};
+      sortField = "ageHours";
+      sortDirection = -1;
+      updateSortLabels();
+      newView();
+      byId("request-panel").scrollIntoView?.({behavior: "smooth", block: "start"});
+      byId("focus-banner").focus?.({preventScroll: true});
+    };
+    tr.addEventListener("click", activateGroup);
+
+    const agencyCell = document.createElement("td");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "row-link";
+    button.textContent = group.agency || "—";
+    button.setAttribute(
+      "aria-label",
+      "Show unresolved requests for " + group.agency + (groupProblem ? " — " + groupProblem : ""),
+    );
+    button.setAttribute("aria-pressed", isActive ? "true" : "false");
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      activateGroup();
+    });
+    agencyCell.append(button);
+    tr.append(agencyCell);
+
     const cells = byProblem
       ? [
-          {text: group.agency || "—"},
           {text: group.problem || "—"},
           {text: numbers.format(group.total), num: true},
           {text: numbers.format(group.unresolved), num: true},
@@ -154,7 +189,6 @@ function showReviewFirst(boroughRows) {
           {text: daysText(group.medianAgeHours), num: true},
         ]
       : [
-          {text: group.agency || "—"},
           {text: numbers.format(group.total), num: true},
           {text: numbers.format(group.unresolved), num: true},
           {text: (group.share * 100).toFixed(1) + "%", num: true},
@@ -200,6 +234,21 @@ function showReviewFirst(boroughRows) {
   } else {
     caveatEl.hidden = true;
     caveatEl.textContent = "";
+  }
+
+  const ageNoteEl = byId("review-age-note");
+  const ages = boroughRows
+    .filter(row => row.unresolved && Number.isFinite(row.ageHours))
+    .map(row => row.ageHours / 24);
+  if (ages.length > 0) {
+    const minDays = Math.min(...ages).toFixed(1);
+    const maxDays = Math.max(...ages).toFixed(1);
+    ageNoteEl.hidden = false;
+    ageNoteEl.textContent = "Unresolved requests here are " + minDays + "–" + maxDays +
+      " days old, which mostly reflects which days were sampled. Compare % unresolved, not age.";
+  } else {
+    ageNoteEl.hidden = true;
+    ageNoteEl.textContent = "";
   }
 }
 
@@ -329,10 +378,35 @@ function showBoroughCompare(problemRows) {
   }
 }
 
+function showFocusBanner(count) {
+  const banner = byId("focus-banner");
+  if (!focus) {
+    banner.hidden = true;
+    byId("focus-text").textContent = "";
+    return;
+  }
+  const parts = [focus.agency];
+  if (focus.problem) parts.push(focus.problem);
+  if (borough.value) parts.push(borough.value);
+  banner.hidden = false;
+  byId("focus-text").textContent = "Showing " + numbers.format(count) +
+    (count === 1 ? " unresolved request" : " unresolved requests") + ": " + parts.join(" · ");
+}
+
+function clearFocus() {
+  if (!focus) return;
+  focus = null;
+  sortField = "createdStamp";
+  sortDirection = -1;
+  updateSortLabels();
+}
+
 function render() {
-  const boroughRows = requests.filter(row => !borough.value || row.borough === borough.value);
-  const problemRows = requests.filter(row => !problem.value || row.problem === problem.value);
-  const visible = boroughRows.filter(row => !problem.value || row.problem === problem.value);
+  const filters = {borough: borough.value, problem: problem.value};
+  const boroughRows = focusRows(requests, {borough: borough.value}, null);
+  const problemRows = focusRows(requests, {problem: problem.value}, null);
+  const visible = focusRows(requests, filters, null);
+  const logRows = focusRows(requests, filters, focus);
   byId("count").textContent = numbers.format(visible.length);
   const stats = elapsedStats(visible);
   byId("elapsed").textContent = stats ? hoursText(stats.median) : "—";
@@ -343,7 +417,8 @@ function render() {
   showBoroughCompare(problemRows);
   boroughChart(byId("borough-chart"), byBorough(visible));
   dayChart(byId("day-chart"), daily(visible));
-  showTable(visible);
+  showFocusBanner(logRows.length);
+  showTable(logRows);
 }
 
 function showQualityNotes(rows) {
@@ -394,7 +469,7 @@ function showAsOf(rows) {
     return;
   }
   el.hidden = false;
-  el.textContent = "Status as of " + asOfDates.format(latest) + ". Unresolved = status not Closed, or no closed date.";
+  el.textContent = "Latest date in this file: " + asOfDates.format(latest) + ". Unresolved = status not Closed, or no closed date.";
 }
 
 function formatDayLabels(days) {
@@ -450,6 +525,7 @@ function showLimits(rows) {
 
 function showFile(text, title) {
   requests = prepare(readRequests(text));
+  clearFocus();
 
   currentPage = 0;
   selectOptions(borough, distinct(requests, "borough"), "All boroughs");
@@ -473,6 +549,11 @@ byId("filters").addEventListener("reset", event => {
   event.preventDefault();
   borough.value = "";
   problem.value = "";
+  clearFocus();
+  newView();
+});
+byId("clear-focus").addEventListener("click", () => {
+  clearFocus();
   newView();
 });
 borough.addEventListener("change", newView);

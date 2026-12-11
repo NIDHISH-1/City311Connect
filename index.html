@@ -63,6 +63,7 @@
       </div>
       <p id="review-small" class="review-note" hidden></p>
       <p id="review-caveat" class="review-note" hidden></p>
+      <p id="review-age-note" class="review-note" hidden></p>
     </section>
     <section class="panel" id="borough-compare">
       <div class="review-header">
@@ -94,10 +95,14 @@
         <div id="day-chart"></div>
       </section>
     </div>
-    <section class="panel request-panel">
+    <section class="panel request-panel" id="request-panel">
       <div class="table-heading">
         <h2>Request log</h2>
         <span id="page-label"></span>
+      </div>
+      <div id="focus-banner" class="focus-banner" tabindex="-1" hidden>
+        <span id="focus-text"></span>
+        <button id="clear-focus" type="button">Clear</button>
       </div>
       <div class="table-scroll" tabindex="0" aria-label="Request log table">
         <table>
@@ -106,6 +111,7 @@
             <th scope="col">Problem</th><th scope="col">Borough</th>
             <th scope="col">Agency</th><th scope="col"><button type="button" data-sort="status">Status</button></th>
             <th scope="col"><button type="button" data-sort="elapsed">Close time</button></th>
+            <th scope="col"><button type="button" data-sort="ageHours">Age (days)</button></th>
           </tr></thead>
           <tbody id="requests"></tbody>
         </table>

@@ -261,3 +261,20 @@ export function sampleFacts(rows) {
     quality: qualityNotes(rows),
   };
 }
+
+export function focusRows(rows, filters = {}, focus = null) {
+  const borough = filters?.borough || "";
+  const problem = filters?.problem || "";
+  return rows.filter(row => {
+    if (borough && row.borough !== borough) return false;
+    if (problem && row.problem !== problem) return false;
+    if (focus) {
+      if (!row.unresolved) return false;
+      if (row.agency !== focus.agency) return false;
+      if (focus.problem !== null && focus.problem !== undefined && row.problem !== focus.problem) {
+        return false;
+      }
+    }
+    return true;
+  });
+}

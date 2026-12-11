@@ -172,7 +172,8 @@ button:disabled {
   font-size: .86rem;
 }
 #review-small,
-#review-caveat {
+#review-caveat,
+#review-age-note {
   margin-top: .6rem;
 }
 #review-first th,
@@ -188,12 +189,15 @@ button:disabled {
 #borough-compare {
   margin-bottom: .8rem;
 }
+#review-first tbody tr,
 #borough-compare tbody tr {
   cursor: pointer;
 }
+#review-first tbody tr:hover td,
 #borough-compare tbody tr:hover td {
   background: #edf6f7;
 }
+#review-first tbody tr.active-focus td,
 #borough-compare tbody tr.active-borough td {
   background: #e2f2f3;
 }
@@ -306,6 +310,27 @@ svg {
   color: #405b66;
   font-size: .86rem;
 }
+.focus-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-bottom: .75rem;
+  padding: .55rem .75rem;
+  background: #e8f4f5;
+  border: 1px solid #9dc4c8;
+  border-radius: .35rem;
+  font-size: .9rem;
+}
+.focus-banner:focus {
+  outline: 3px solid #318e99;
+  outline-offset: 2px;
+}
+.focus-banner button {
+  min-height: 2.1rem;
+  padding-inline: .7rem;
+}
 .table-scroll {
   overflow-x: auto;
 }
@@ -324,6 +349,7 @@ th {
 }
 td:first-child,
 td:nth-child(2),
+td:nth-child(7),
 td:last-child {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
