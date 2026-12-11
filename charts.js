@@ -64,17 +64,24 @@ export function dayChart(target, entries) {
     empty(target, "No readable dates in this view.");
     return;
   }
-  const shown = entries.slice(-20);
+  const normalized = entries.map(entry => (
+    Array.isArray(entry)
+      ? {day: entry[0], weekday: "", count: entry[1]}
+      : entry
+  ));
+  const shown = normalized.slice(-20);
   const left = 48;
   const top = 16;
   const floor = 162;
   const width = 386;
-  const max = Math.max(...shown.map(([, count]) => count));
+  const max = Math.max(1, ...shown.map(item => item.count));
   const step = width / shown.length;
   const chart = svgNode("svg", {
     viewBox: "0 0 450 198",
     role: "img",
-    "aria-label": shown.map(([day, count]) => day + ": " + count).join(", "),
+    "aria-label": shown.map(item => (
+      (item.weekday ? item.day + " (" + item.weekday + ")" : item.day) + ": " + item.count
+    )).join(", "),
   });
 
   for (let tick = 0; tick <= 3; tick++) {
@@ -86,18 +93,19 @@ export function dayChart(target, entries) {
     );
   }
 
-  shown.forEach(([day, count], index) => {
+  shown.forEach(({day, weekday, count}, index) => {
     const x = left + index * step + step / 2;
     const barWidth = Math.min(step * .72, 46);
     const height = (floor - top) * count / max;
     const bar = svgNode("rect", {
       x: x - barWidth / 2, y: floor - height, width: barWidth, height, rx: 2, class: "day-bar",
     });
-    bar.append(svgNode("title", {}, day + ": " + countLabel(count)));
+    const fullLabel = weekday ? day + " (" + weekday + ")" : day;
+    bar.append(svgNode("title", {}, fullLabel + ": " + countLabel(count)));
     chart.append(bar);
     if (index % Math.ceil(shown.length / 7) === 0) {
-      chart.append(svgNode("text", {x, y: floor + 20, "text-anchor": "middle", class: "axis"},
-        day.slice(5).replace("-", "/")));
+      const axisText = day.slice(5).replace("-", "/") + (weekday ? " " + weekday : "");
+      chart.append(svgNode("text", {x, y: floor + 20, "text-anchor": "middle", class: "axis"}, axisText));
     }
   });
   target.replaceChildren(chart);

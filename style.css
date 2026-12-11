@@ -182,27 +182,37 @@ button:disabled {
 #review-first th,
 #review-first td.num,
 #borough-compare th,
-#borough-compare td.num {
+#borough-compare td.num,
+#changes th,
+#changes td.num {
   white-space: nowrap;
 }
 #review-first td.num,
-#borough-compare td.num {
+#borough-compare td.num,
+#changes td.num {
   font-variant-numeric: tabular-nums;
 }
-#borough-compare {
+#borough-compare,
+#changes {
   margin-bottom: .8rem;
 }
 #review-first tbody tr,
-#borough-compare tbody tr {
+#borough-compare tbody tr,
+#changes tbody tr {
   cursor: pointer;
 }
 #review-first tbody tr:hover td,
-#borough-compare tbody tr:hover td {
+#borough-compare tbody tr:hover td,
+#changes tbody tr:hover td {
   background: #edf6f7;
 }
 #review-first tbody tr.active-focus td,
-#borough-compare tbody tr.active-borough td {
+#borough-compare tbody tr.active-borough td,
+#changes tbody tr.active-focus td {
   background: #e2f2f3;
+}
+#changes-note {
+  margin-top: .6rem;
 }
 #borough-compare tbody tr.small-sample {
   color: #6b7f87;

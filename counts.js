@@ -3,6 +3,10 @@ const usNumbers = new Intl.NumberFormat("en-US");
 const utcDates = new Intl.DateTimeFormat("en-US", {
   month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
 });
+const utcShortDay = new Intl.DateTimeFormat("en-US", {
+  month: "short", day: "numeric", timeZone: "UTC",
+});
+const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 function clock(year, month, day, hours, minutes, seconds) {
   const value = new Date(Date.UTC(year, month - 1, day, hours, minutes, seconds));
@@ -280,6 +284,12 @@ export function focusRows(rows, filters = {}, focus = null) {
     if (borough && row.borough !== borough) return false;
     if (problem && row.problem !== problem) return false;
     if (focus) {
+      if (focus.kind === "change") {
+        if (row.day !== focus.day) return false;
+        if (row.problem !== focus.problem) return false;
+        if (!Number.isFinite(row.createdStamp)) return false;
+        return timeOfDayMs(row.createdStamp) <= focus.windowEnd;
+      }
       if (!row.unresolved) return false;
       if (row.agency !== focus.agency) return false;
       if (focus.problem !== null && focus.problem !== undefined && row.problem !== focus.problem) {
@@ -329,6 +339,16 @@ export function toCsv(rows, fileAsOf = null) {
 }
 
 export function handoffText(group, context = {}) {
+  if (group?.kind === "change") {
+    const dayDate = new Date(Date.parse(group.day + "T00:00:00Z"));
+    const dayLabel = utcShortDay.format(dayDate) + " (" + weekdays[dayDate.getUTCDay()] + ")";
+    const boroughClause = context?.borough ? " in " + context.borough : "";
+    return group.problem + ": " + usNumbers.format(group.count) +
+      (group.count === 1 ? " request" : " requests") + " on " + dayLabel + boroughClause +
+      " vs an average of " + usNumbers.format(Math.round(group.baseline)) +
+      " on other sampled days in the same " + group.windowLabel +
+      " window. Worth checking; this sample cannot show why.";
+  }
   const labelParts = [group.agency];
   if (group.problem) labelParts.push(group.problem);
   if (context?.borough) labelParts.push(context.borough);
@@ -349,4 +369,102 @@ export function handoffText(group, context = {}) {
     ". Based on the first requests of " + usNumbers.format(dayCount) +
     (dayCount === 1 ? " sampled day" : " sampled days") +
     "; not adjusted for population or full-day volume. Source: NYC Open Data 311.";
+}
+
+function timeOfDayMs(stamp) {
+  const d = new Date(stamp);
+  return stamp - Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+}
+
+function dayWeekday(day) {
+  const d = new Date(Date.parse(day + "T00:00:00Z"));
+  return weekdays[d.getUTCDay()];
+}
+
+export function commonWindow(rows) {
+  const maxByDay = new Map();
+  for (const row of rows) {
+    if (!row.day || !Number.isFinite(row.createdStamp)) continue;
+    const tod = timeOfDayMs(row.createdStamp);
+    const prev = maxByDay.get(row.day);
+    if (prev === undefined || tod > prev) maxByDay.set(row.day, tod);
+  }
+  if (maxByDay.size < 2) return null;
+  const endMs = Math.min(...maxByDay.values());
+  const startLabel = formatTimeOfDay(0);
+  const endLabel = formatTimeOfDay(endMs);
+  return {
+    startMs: 0,
+    endMs,
+    startLabel,
+    endLabel,
+    label: startLabel + "–" + endLabel,
+  };
+}
+
+export function dayWindowCounts(rows, win = commonWindow(rows)) {
+  if (!win) return [];
+  const counts = new Map();
+  for (const row of rows) {
+    if (!row.day || !Number.isFinite(row.createdStamp)) continue;
+    if (!counts.has(row.day)) counts.set(row.day, 0);
+    if (timeOfDayMs(row.createdStamp) <= win.endMs) {
+      counts.set(row.day, counts.get(row.day) + 1);
+    }
+  }
+  return [...counts.keys()]
+    .sort((a, b) => a.localeCompare(b))
+    .map(day => ({day, weekday: dayWeekday(day), count: counts.get(day)}));
+}
+
+export function changeCandidates(rows, {minCount = 30, ratio = 2, top = 5} = {}) {
+  const win = commonWindow(rows);
+  if (!win) return [];
+  const daySet = new Set();
+  const byDayProblem = new Map();
+  const problemTotals = new Map();
+
+  for (const row of rows) {
+    if (!row.day || !Number.isFinite(row.createdStamp)) continue;
+    daySet.add(row.day);
+    if (timeOfDayMs(row.createdStamp) > win.endMs) continue;
+    const problem = (row.problem || "").trim();
+    if (!problem) continue;
+    const key = row.day + "\0" + problem;
+    byDayProblem.set(key, (byDayProblem.get(key) || 0) + 1);
+    problemTotals.set(problem, (problemTotals.get(problem) || 0) + 1);
+  }
+
+  const dayCount = daySet.size;
+  if (dayCount < 3) return [];
+
+  const candidates = [];
+  for (const [key, count] of byDayProblem.entries()) {
+    if (count < minCount) continue;
+    const sep = key.indexOf("\0");
+    const day = key.slice(0, sep);
+    const problem = key.slice(sep + 1);
+    const total = problemTotals.get(problem) || 0;
+    const baseline = (total - count) / (dayCount - 1);
+    if (count >= ratio * Math.max(baseline, 1)) {
+      candidates.push({
+        day,
+        weekday: dayWeekday(day),
+        problem,
+        count,
+        baseline,
+        ratio: baseline > 0 ? count / baseline : null,
+        windowEnd: win.endMs,
+        windowLabel: win.label,
+      });
+    }
+  }
+
+  candidates.sort((a, b) =>
+    (b.count - b.baseline) - (a.count - a.baseline) ||
+    b.count - a.count ||
+    a.day.localeCompare(b.day) ||
+    a.problem.localeCompare(b.problem),
+  );
+  return candidates.slice(0, top);
 }

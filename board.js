@@ -1,5 +1,5 @@
 import {readRequests} from "./csv.js";
-import {asOf, boroughCompare, byBorough, daily, distinct, elapsedStats, focusRows, handoffText, prepare, qualityNotes, reviewGroups, sampleFacts, toCsv} from "./counts.js";
+import {asOf, boroughCompare, byBorough, changeCandidates, commonWindow, dayWindowCounts, distinct, elapsedStats, focusRows, handoffText, prepare, qualityNotes, reviewGroups, sampleFacts, toCsv} from "./counts.js";
 import {boroughChart, dayChart} from "./charts.js";
 
 const byId = id => document.getElementById(id);
@@ -9,6 +9,9 @@ const asOfDates = new Intl.DateTimeFormat("en-US", {
 });
 const shortMonths = new Intl.DateTimeFormat("en-US", {
   month: "short", timeZone: "UTC",
+});
+const shortDayDates = new Intl.DateTimeFormat("en-US", {
+  month: "short", day: "numeric", timeZone: "UTC",
 });
 const pageSize = 12;
 const borough = byId("borough");
@@ -150,11 +153,12 @@ function showReviewFirst(boroughRows) {
   const bodyRows = sorted.map(group => {
     const tr = document.createElement("tr");
     const groupProblem = byProblem ? group.problem : null;
-    const isActive = focus !== null && focus.agency === group.agency && focus.problem === groupProblem;
+    const isActive = focus !== null && focus.kind !== "change" &&
+      focus.agency === group.agency && focus.problem === groupProblem;
     if (isActive) tr.className = "active-focus";
 
     const activateGroup = () => {
-      focus = {agency: group.agency, problem: groupProblem};
+      focus = {kind: "unresolved", agency: group.agency, problem: groupProblem};
       sortField = "ageHours";
       sortDirection = -1;
       updateSortLabels();
@@ -380,6 +384,94 @@ function showBoroughCompare(problemRows) {
   }
 }
 
+function formatShortWeekday(day, weekday) {
+  const date = new Date(Date.parse(day + "T00:00:00Z"));
+  return shortDayDates.format(date) + " (" + weekday + ")";
+}
+
+function showChanges(visible) {
+  const win = commonWindow(visible);
+  const candidates = changeCandidates(visible);
+  const dayCount = distinct(visible, "day").length;
+  const rows = candidates.map(c => {
+    const tr = document.createElement("tr");
+    const isActive = focus?.kind === "change" && focus.day === c.day && focus.problem === c.problem;
+    if (isActive) tr.className = "active-focus";
+
+    const dayLabel = formatShortWeekday(c.day, c.weekday);
+    const activateChange = () => {
+      focus = {
+        kind: "change",
+        day: c.day,
+        weekday: c.weekday,
+        problem: c.problem,
+        windowEnd: c.windowEnd,
+        windowLabel: c.windowLabel,
+        baseline: c.baseline,
+        count: c.count,
+      };
+      sortField = "createdStamp";
+      sortDirection = -1;
+      updateSortLabels();
+      newView();
+      byId("request-panel").scrollIntoView?.({behavior: "smooth", block: "start"});
+      byId("focus-banner").focus?.({preventScroll: true});
+    };
+    tr.addEventListener("click", activateChange);
+
+    const dayCell = document.createElement("td");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "row-link";
+    button.textContent = dayLabel;
+    button.setAttribute("aria-label", "Show requests for " + dayLabel + " · " + c.problem);
+    button.setAttribute("aria-pressed", isActive ? "true" : "false");
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      activateChange();
+    });
+    dayCell.append(button);
+    tr.append(dayCell);
+
+    const cells = [
+      {text: c.problem},
+      {text: numbers.format(c.count), num: true},
+      {text: c.baseline.toFixed(1), num: true},
+      {text: Number.isFinite(c.ratio) ? c.ratio.toFixed(1) + "×" : "—", num: true},
+    ];
+    for (const item of cells) {
+      const td = document.createElement("td");
+      if (item.num) td.className = "num";
+      td.textContent = item.text;
+      tr.append(td);
+    }
+    return tr;
+  });
+
+  if (!rows.length) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 5;
+    td.className = "no-data";
+    td.textContent = dayCount < 3
+      ? "Needs at least 3 sampled days to compare."
+      : "No standout single-day increases in this view.";
+    tr.append(td);
+    rows.push(tr);
+  }
+  byId("changes-rows").replaceChildren(...rows);
+
+  const noteEl = byId("changes-note");
+  if (dayCount < 3 || !win) {
+    noteEl.textContent = "Needs at least 3 sampled days to compare.";
+  } else {
+    const others = dayCount - 1;
+    noteEl.textContent = numbers.format(dayCount) + " days sampled; comparison uses only " + win.label +
+      ". One day is compared against " + numbers.format(others) + (others === 1 ? " other" : " others") +
+      " on different weekdays. Counts are early-morning requests only and cannot show why a change happened.";
+  }
+}
+
 function scopedRows() {
   return focusRows(requests, {borough: borough.value, problem: problem.value}, null);
 }
@@ -395,6 +487,23 @@ function showFocusBanner(count, visible) {
     byId("copy-status").textContent = "";
     return;
   }
+
+  if (focus.kind === "change") {
+    const dayLabel = formatShortWeekday(focus.day, focus.weekday);
+    const parts = [dayLabel + " · " + focus.problem + ", " + focus.windowLabel];
+    if (borough.value) parts.push(borough.value);
+    banner.hidden = false;
+    byId("focus-text").textContent = "Showing " + numbers.format(count) +
+      (count === 1 ? " request" : " requests") + ": " + parts.join(" · ");
+
+    handoffBox.hidden = false;
+    byId("handoff-text").textContent = handoffText(
+      {...focus, count},
+      {borough: borough.value || null},
+    );
+    return;
+  }
+
   const parts = [focus.agency];
   if (focus.problem) parts.push(focus.problem);
   if (problem.value && problem.value !== focus.problem) parts.push(problem.value);
@@ -431,9 +540,8 @@ function clearFocus() {
   updateSortLabels();
 }
 
-function showChartCaptions(visible) {
+function showChartCaptions(visible, dayEntries) {
   const boroughEntries = byBorough(visible);
-  const dayEntries = daily(visible);
 
   const boroughCaption = byId("borough-caption");
   if (boroughEntries.length) {
@@ -445,9 +553,9 @@ function showChartCaptions(visible) {
   }
 
   const dayCaption = byId("day-caption");
-  if (dayEntries.length && qualityNotes(requests).flatDays) {
+  if (dayEntries.length) {
     dayCaption.hidden = false;
-    dayCaption.textContent = "Each sampled day is capped at the same number of requests, so equal bars carry no information.";
+    dayCaption.textContent = "All days are cut to the same time window so they can be compared fairly.";
   } else {
     dayCaption.hidden = true;
     dayCaption.textContent = "";
@@ -466,9 +574,15 @@ function render() {
     : "";
   showReviewFirst(visible);
   showBoroughCompare(problemRows);
+  showChanges(visible);
+  const win = commonWindow(visible);
+  const dayEntries = dayWindowCounts(visible, win);
+  byId("day-chart-title").textContent = win
+    ? "Requests by day within the common window (" + win.label + ")"
+    : "Requests by day within the common window";
   boroughChart(byId("borough-chart"), byBorough(visible));
-  dayChart(byId("day-chart"), daily(visible));
-  showChartCaptions(visible);
+  dayChart(byId("day-chart"), dayEntries);
+  showChartCaptions(visible, dayEntries);
   showFocusBanner(currentLogRows.length, visible);
   byId("download-csv").disabled = currentLogRows.length === 0;
   showTable(currentLogRows);
@@ -634,7 +748,9 @@ byId("download-csv").addEventListener("click", () => {
   const datePart = latest !== null ? new Date(latest).toISOString().slice(0, 10) : "unknown";
   const agencyPart = focus?.agency
     ? focus.agency.toLowerCase().replace(/[^a-z0-9_-]+/g, "-")
-    : "all";
+    : focus?.kind === "change"
+      ? focus.day
+      : "all";
   const sorted = [...currentLogRows].sort(compareRows);
   const blob = new Blob([toCsv(sorted, latest)], {type: "text/csv;charset=utf-8"});
   const url = URL.createObjectURL(blob);
