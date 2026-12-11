@@ -3,186 +3,424 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>City 311 Connect</title>
+  <title>City311 Connect — The city, responding smarter.</title>
+  <meta name="description" content="Transforming urban service requests into actionable intelligence. Explore NYC 311 agency analysis, borough comparisons, unresolved backlogs, and operational changes.">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css">
-  <script type="module" src="board.js"></script>
+  <link rel="stylesheet" href="landing.css">
+  <script type="module" src="landing.js"></script>
 </head>
 <body>
-  <header class="masthead">
-    <div class="wrap header-row">
-      <div>
-        <h1>City 311 Connect</h1>
-        <p id="source-name">NYC service requests</p>
+  <div class="ambient-backdrop" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-grid"></div>
+  </div>
+
+  <header class="site-nav" id="site-nav">
+    <div class="nav-inner">
+      <a class="brand" href="#hero" aria-label="City311 Connect Home">
+        <svg class="brand-mark" viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+          <rect x="2" y="2" width="32" height="32" rx="9" fill="rgba(34,211,238,0.1)" stroke="rgba(56,189,248,0.45)" stroke-width="1.4"/>
+          <circle cx="11" cy="24" r="2.6" fill="#22d3ee"/>
+          <circle cx="18" cy="12" r="2.6" fill="#f59e0b"/>
+          <circle cx="25" cy="21" r="2.6" fill="#34d399"/>
+          <path d="M11 24 L18 12 L25 21 Z" fill="none" stroke="rgba(125,211,252,0.7)" stroke-width="1.4" stroke-linejoin="round"/>
+        </svg>
+        <span class="brand-text">
+          <strong>City311 Connect</strong>
+          <small>NYC Operations</small>
+        </span>
+      </a>
+
+      <nav class="nav-links" id="nav-links" aria-label="Primary navigation">
+        <a href="#hero">Home</a>
+        <a href="#about">About</a>
+        <a href="#capabilities">Capabilities</a>
+        <a href="#how-it-works">How It Works</a>
+        <a class="nav-portal mobile-only-cta" href="dashboard.html">Authority Portal Login</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a class="nav-portal" href="dashboard.html">Authority Portal Login</a>
+        <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Toggle navigation menu">
+          <span></span>
+          <span></span>
+        </button>
       </div>
     </div>
   </header>
-  <main class="wrap">
-    <form id="filters" aria-label="Request filters">
-      <label>Borough<select id="borough"></select></label>
-      <label>Problem<select id="problem"></select></label>
-      <button type="reset">Clear filters</button>
-    </form>
-    <p id="status" role="status">Loading the request sample…</p>
-    <p id="as-of" hidden></p>
-    <div id="quality-notes" hidden></div>
-    <section class="panel briefing-bar" id="briefing-bar" hidden>
-      <div class="briefing-actions">
-        <button id="copy-briefing" type="button">Copy shift briefing</button>
-        <span id="briefing-status" class="review-note" role="status"></span>
+
+  <main>
+    <section class="hero" id="hero">
+      <div class="hero-shell">
+        <div class="hero-copy">
+          <p class="eyebrow">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            SMART CITY INTELLIGENCE PLATFORM
+          </p>
+
+          <h1 class="hero-title" id="hero-title" aria-label="The city, responding smarter.">
+            <span class="word" style="--w:0">The</span>
+            <span class="word" style="--w:1">city,</span>
+            <span class="word" style="--w:2">responding</span>
+            <span class="word accent" style="--w:3">smarter.</span>
+          </h1>
+
+          <p class="hero-subtitle">
+            Transforming urban service requests into actionable intelligence. Helping city authorities identify priorities, understand patterns and make smarter operational decisions.
+          </p>
+
+          <div class="hero-ctas">
+            <a class="btn-primary" href="dashboard.html">
+              <span>AUTHORITY PORTAL LOGIN</span>
+              <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+            <a class="btn-secondary" href="#about">EXPLORE PLATFORM</a>
+          </div>
+
+          <div class="hero-micro-note">
+            <span>Sample window: Aug 4, 12, 21 &amp; 30, 2026</span>
+            <span aria-hidden="true">·</span>
+            <span>8,000 NYC 311 records</span>
+          </div>
+        </div>
+
+        <div class="hero-stage" id="hero-stage">
+          <div class="map-aura" aria-hidden="true"></div>
+
+          <div class="map-frame" id="map-frame">
+            <div class="map-topbar">
+              <div class="map-badge">
+                <span class="status-led" aria-hidden="true"></span>
+                <span>NYC DIGITAL TWIN · SIMULATED VISUALIZATION</span>
+              </div>
+              <span class="map-disclaimer">Illustrative borough layout · No GPS coords in sample</span>
+            </div>
+
+            <div class="map-viewport" id="map-viewport">
+              <div class="scan-sweep" aria-hidden="true"></div>
+              <svg class="nyc-svg" id="nyc-svg" viewBox="0 0 640 560" role="img" aria-label="Stylized animated digital map of New York City boroughs showing simulated service request markers and connections">
+                <defs>
+                  <radialGradient id="radarGlow" cx="50%" cy="46%" r="52%">
+                    <stop offset="0%" stop-color="rgba(34,211,238,0.22)"/>
+                    <stop offset="55%" stop-color="rgba(37,99,235,0.08)"/>
+                    <stop offset="100%" stop-color="rgba(4,8,18,0)"/>
+                  </radialGradient>
+                  <linearGradient id="landFill" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="rgba(18,38,72,0.88)"/>
+                    <stop offset="100%" stop-color="rgba(9,19,38,0.92)"/>
+                  </linearGradient>
+                  <linearGradient id="linkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.85"/>
+                    <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.35"/>
+                  </linearGradient>
+                  <pattern id="streetGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+                    <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(56,189,248,0.08)" stroke-width="0.7"/>
+                  </pattern>
+                  <filter id="glowSoft" x="-40%" y="-40%" width="180%" height="180%">
+                    <feGaussianBlur stdDeviation="3.2" result="blur"/>
+                    <feMerge>
+                      <feMergeNode in="blur"/>
+                      <feMergeNode in="SourceGraphic"/>
+                    </feMerge>
+                  </filter>
+                </defs>
+
+                <rect x="0" y="0" width="640" height="560" fill="url(#radarGlow)"/>
+                <rect x="0" y="0" width="640" height="560" fill="url(#streetGrid)"/>
+
+                <g class="topo-rings" fill="none" stroke="rgba(56,189,248,0.1)" stroke-dasharray="4 6">
+                  <circle cx="320" cy="276" r="115"/>
+                  <circle cx="320" cy="276" r="190"/>
+                  <circle cx="320" cy="276" r="265"/>
+                </g>
+
+                <g class="boroughs">
+                  <!-- Bronx -->
+                  <path class="borough-shape" data-borough="BRONX" d="M 315 58 L 352 44 L 410 38 L 465 56 L 492 98 L 478 134 L 444 152 L 395 162 L 348 160 L 325 142 L 308 102 Z"/>
+                  <!-- Manhattan -->
+                  <path class="borough-shape" data-borough="MANHATTAN" d="M 255 150 L 296 76 L 312 82 L 318 140 L 296 196 L 274 265 L 254 316 L 234 328 L 214 314 L 222 268 L 242 204 Z"/>
+                  <!-- Queens -->
+                  <path class="borough-shape" data-borough="QUEENS" d="M 316 184 L 382 172 L 456 170 L 538 190 L 575 232 L 568 292 L 535 338 L 478 358 L 418 354 L 380 330 L 346 286 L 314 252 L 306 218 Z"/>
+                  <!-- Brooklyn -->
+                  <path class="borough-shape" data-borough="BROOKLYN" d="M 268 310 L 314 266 L 368 298 L 396 346 L 412 396 L 378 448 L 316 462 L 266 446 L 236 410 L 240 362 Z"/>
+                  <!-- Staten Island -->
+                  <path class="borough-shape" data-borough="STATEN ISLAND" d="M 76 418 L 122 392 L 172 398 L 194 426 L 182 470 L 138 516 L 92 532 L 62 508 L 62 458 Z"/>
+                </g>
+
+                <g class="borough-streets" fill="none" stroke="rgba(125,211,252,0.14)" stroke-width="0.9">
+                  <path d="M 244 298 L 288 122 M 228 286 L 272 262 M 244 236 L 294 214"/>
+                  <path d="M 332 94 L 468 108 M 368 56 L 396 150"/>
+                  <path d="M 328 214 L 548 228 M 356 266 L 542 292 M 412 180 L 444 344"/>
+                  <path d="M 254 348 L 386 356 M 248 398 L 394 406 M 306 284 L 336 448"/>
+                  <path d="M 80 448 L 178 438 M 118 402 L 138 512"/>
+                </g>
+
+                <g class="borough-labels">
+                  <text x="398" y="106">BRONX</text>
+                  <text x="208" y="182" text-anchor="end">MANHATTAN</text>
+                  <text x="458" y="256">QUEENS</text>
+                  <text x="322" y="384">BROOKLYN</text>
+                  <text x="126" y="472">STATEN ISLAND</text>
+                </g>
+
+                <g class="map-connections" id="map-connections"></g>
+                <g class="map-particles" id="map-particles"></g>
+                <g class="map-markers" id="map-markers"></g>
+              </svg>
+
+              <div class="map-tooltip" id="map-tooltip" role="status" aria-live="polite" hidden>
+                <div class="tooltip-status" id="tooltip-status"></div>
+                <div class="tooltip-title" id="tooltip-title"></div>
+                <div class="tooltip-meta" id="tooltip-meta"></div>
+              </div>
+            </div>
+
+            <div class="map-bottombar">
+              <div class="map-legend" aria-label="Marker status legend">
+                <span><i class="dot dot-cyan"></i>General request</span>
+                <span><i class="dot dot-amber"></i>Attention needed</span>
+                <span><i class="dot dot-green"></i>Resolved</span>
+              </div>
+              <div class="activity-pulse" id="activity-pulse">Signal simulation active · Hover marker to inspect</div>
+            </div>
+          </div>
+
+          <aside class="float-card card-requests" style="--float-delay:0s">
+            <span class="card-kicker">SERVICE REQUESTS</span>
+            <strong class="card-value" id="stat-total">8,000</strong>
+            <span class="card-note" id="stat-total-note">Sample dataset · 4 days</span>
+          </aside>
+
+          <aside class="float-card card-open" style="--float-delay:0.8s">
+            <span class="card-kicker">OPEN REQUESTS</span>
+            <strong class="card-value text-amber" id="stat-open">296</strong>
+            <span class="card-note" id="stat-open-note">3.7% unresolved · Sample as of Dec 4</span>
+          </aside>
+
+          <aside class="float-card card-resolved" style="--float-delay:1.5s">
+            <span class="card-kicker">RESOLVED REQUESTS</span>
+            <strong class="card-value text-green" id="stat-resolved">7,704</strong>
+            <span class="card-note" id="stat-resolved-note">96.3% closed · 3.7 h median</span>
+          </aside>
+
+          <aside class="float-card card-agency" style="--float-delay:2.1s">
+            <span class="card-kicker">AGENCY ACTIVITY</span>
+            <strong class="card-value text-cyan" id="stat-agencies">14 agencies</strong>
+            <span class="card-note" id="stat-agencies-note">NYPD 4,550 · HPD 935 · Top priority TLC</span>
+          </aside>
+        </div>
       </div>
-      <details id="briefing-preview" class="briefing-preview">
-        <summary>Preview shift briefing</summary>
-        <pre id="briefing-text"></pre>
-      </details>
+
+      <a class="scroll-indicator" href="#about" aria-label="Scroll down to explore platform">
+        <span>EXPLORE PLATFORM</span>
+        <span class="scroll-track"><i class="scroll-thumb"></i></span>
+      </a>
     </section>
-    <section class="totals" aria-label="Request figures">
-      <article><span>Matching requests</span><strong id="count">—</strong></article>
-      <article><span>Median time to close (closed requests only)</span><strong id="elapsed">—</strong><span id="elapsed-meta"></span></article>
+
+    <section class="section about-section" id="about">
+      <div class="wrap split-about">
+        <div class="about-copy reveal-on-scroll">
+          <p class="section-eyebrow">URBAN SIGNAL INTELLIGENCE</p>
+          <h2 class="section-heading">Cities generate signals. We turn them into insights.</h2>
+          <p class="section-lead">
+            Every municipal service log carries operational clues—unresolved queues, agencies slowed by specific problem categories, uneven cross-borough caseloads, and sudden early-morning spikes.
+          </p>
+          <p class="section-body">
+            City311 Connect turns raw NYC 311 request exports into an inspectable decision layer. Instead of drowning supervisors in raw row counts, it surfaces rate-based priorities, enforces minimum sample sizes, anchors open ages to the extract date, and traces every chart directly back to the underlying records.
+          </p>
+        </div>
+
+        <div class="about-panel glass-panel reveal-on-scroll">
+          <div class="about-panel-header">
+            <span>ANALYTICAL SAFEGUARDS IN THE SAMPLE</span>
+            <span class="tag-pill">Built-in logic</span>
+          </div>
+          <div class="metric-grid">
+            <div class="metric-cell">
+              <span class="metric-label">Sample scope</span>
+              <strong>4 days × 2,000</strong>
+              <small>Aug 4, 12, 21 &amp; 30, 2026 capped extract</small>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Fair window</span>
+              <strong>12:00 AM–4:33 AM</strong>
+              <small>Equal time cut across all sampled days</small>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Ranking threshold</span>
+              <strong>&ge; 20 requests</strong>
+              <small>Prevents tiny-group percentages from dominating</small>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">As-of reference</span>
+              <strong id="about-asof">Dec 4, 2026</strong>
+              <small>Open ages anchored to latest file date</small>
+            </div>
+          </div>
+          <div class="about-footnote">
+            Transparent by design: flags data-quality gaps without silently dropping records.
+          </div>
+        </div>
+      </div>
     </section>
-    <section class="panel" id="review-first">
-      <div class="review-header">
-        <div>
-          <h2>Review first</h2>
-          <p class="review-note">Minimum 20 requests per group. Responds to the Borough and Problem filters.</p>
+
+    <section class="section workflow-section" id="how-it-works">
+      <div class="wrap">
+        <div class="section-head reveal-on-scroll">
+          <p class="section-eyebrow">OPERATIONAL WORKFLOW</p>
+          <h2 class="section-heading">From raw extract to prioritised action.</h2>
         </div>
-        <div class="review-controls">
-          <label>Group by
-            <select id="review-group">
-              <option value="agency" selected>Agency</option>
-              <option value="agency-problem">Agency + problem</option>
-            </select>
-          </label>
-          <label>Sort by
-            <select id="review-sort">
-              <option value="share" selected>Share unresolved</option>
-              <option value="unresolved">Unresolved count</option>
-              <option value="oldestHours">Oldest unresolved age</option>
-            </select>
-          </label>
+
+        <div class="stages-track">
+          <div class="stage-connector" aria-hidden="true">
+            <span class="connector-pulse"></span>
+          </div>
+
+          <article class="stage-card glass-panel reveal-on-scroll" style="--stagger:0ms">
+            <div class="stage-top">
+              <span class="stage-num">01</span>
+              <span class="stage-label">COLLECT</span>
+            </div>
+            <h3>Structured Ingestion</h3>
+            <p>
+              Bring service requests together using the existing dataset and validated CSV schema parsing, supporting US and ISO timestamps with header alias matching.
+            </p>
+            <span class="stage-meta">7 required columns · Client-side only</span>
+          </article>
+
+          <article class="stage-card glass-panel reveal-on-scroll" style="--stagger:120ms">
+            <div class="stage-top">
+              <span class="stage-num">02</span>
+              <span class="stage-label">ANALYSE</span>
+            </div>
+            <h3>Pattern &amp; Anomaly Detection</h3>
+            <p>
+              Identify agency resolution rates, side-by-side borough comparisons, unresolved backlogs, and single-day operational changes worth checking in the common window.
+            </p>
+            <span class="stage-meta">Median &amp; p90 close times · Lead detection</span>
+          </article>
+
+          <article class="stage-card glass-panel reveal-on-scroll" style="--stagger:240ms">
+            <div class="stage-top">
+              <span class="stage-num">03</span>
+              <span class="stage-label">PRIORITISE</span>
+            </div>
+            <h3>Desk-Level Triage</h3>
+            <p>
+              Help authorities click straight from any flagged agency, quality issue, or daily spike into the exact underlying requests to decide where attention is needed first.
+            </p>
+            <span class="stage-meta">Direct log traceability · Shift briefing</span>
+          </article>
         </div>
       </div>
-      <div class="table-scroll" tabindex="0" aria-label="Review first table">
-        <table>
-          <thead id="review-head"></thead>
-          <tbody id="review-rows"></tbody>
-        </table>
-      </div>
-      <p id="review-small" class="review-note" hidden></p>
-      <p id="review-caveat" class="review-note" hidden></p>
-      <p id="review-age-note" class="review-note" hidden></p>
     </section>
-    <section class="panel" id="borough-compare">
-      <div class="review-header">
-        <div>
-          <h2>Compare boroughs</h2>
-          <p class="review-note">Minimum 20 requests to rank. Respects Problem filter; ignores Borough filter. Click a borough to filter.</p>
+
+    <section class="section capabilities-section" id="capabilities">
+      <div class="wrap">
+        <div class="section-head reveal-on-scroll">
+          <p class="section-eyebrow">PLATFORM CAPABILITIES</p>
+          <h2 class="section-heading">Purpose-built tools inside the Authority Portal.</h2>
+          <p class="section-lead">
+            Every card below reflects capabilities already live inside the City311 Connect dashboard.
+          </p>
         </div>
-        <div class="review-controls">
-          <label>Compare within
-            <select id="compare-agency"></select>
-          </label>
+
+        <div class="capabilities-grid">
+          <article class="cap-card glass-panel reveal-on-scroll" style="--stagger:0ms">
+            <div class="cap-icon" aria-hidden="true">01</div>
+            <h3>Agency analysis</h3>
+            <p>Compare volume, unresolved counts, oldest backlog age, and median close behavior across municipal agencies and agency-problem pairs.</p>
+          </article>
+
+          <article class="cap-card glass-panel reveal-on-scroll" style="--stagger:70ms">
+            <div class="cap-icon" aria-hidden="true">02</div>
+            <h3>Borough comparison</h3>
+            <p>Compare % unresolved bars on a uniform 0–100% axis, median and p90 close hours, and filter within a single agency for like-with-like context.</p>
+          </article>
+
+          <article class="cap-card glass-panel reveal-on-scroll" style="--stagger:140ms">
+            <div class="cap-icon" aria-hidden="true">03</div>
+            <h3>Unresolved request monitoring</h3>
+            <p>Track open requests defined by non-closed status or missing close timestamp, with ages measured reproducibly against the file's latest date.</p>
+          </article>
+
+          <article class="cap-card glass-panel reveal-on-scroll" style="--stagger:210ms">
+            <div class="cap-icon" aria-hidden="true">04</div>
+            <h3>Review-first prioritisation</h3>
+            <p>Rank desks by share unresolved, unresolved count, or oldest open age while holding smaller groups (&lt;20 requests) separate to prevent noisy rankings.</p>
+          </article>
+
+          <article class="cap-card glass-panel reveal-on-scroll" style="--stagger:280ms">
+            <div class="cap-icon" aria-hidden="true">05</div>
+            <h3>Data quality inspection</h3>
+            <p>Click directly through flags for blank closed dates, negative close durations, unspecified boroughs, unreadable timestamps, and status mismatches.</p>
+          </article>
+
+          <article class="cap-card glass-panel reveal-on-scroll" style="--stagger:350ms">
+            <div class="cap-icon" aria-hidden="true">06</div>
+            <h3>Request-level traceability</h3>
+            <p>Activate any ranked agency row or day-spike lead to isolate its exact records in the request log, sorted oldest first with transparent context banners.</p>
+          </article>
+
+          <article class="cap-card glass-panel cap-wide reveal-on-scroll" style="--stagger:420ms">
+            <div class="cap-icon" aria-hidden="true">07</div>
+            <div>
+              <h3>Shift briefing and CSV export</h3>
+              <p>Copy a structured plain-text shift briefing summarizing top desks and caveats, generate copyable handoff notes, and download formula-safe RFC-4180 CSV slices.</p>
+            </div>
+          </article>
         </div>
       </div>
-      <div class="table-scroll" tabindex="0" aria-label="Compare boroughs table">
-        <table>
-          <thead id="compare-head"></thead>
-          <tbody id="compare-rows"></tbody>
-        </table>
-      </div>
-      <p id="compare-note" class="review-note" hidden></p>
     </section>
-    <section class="panel" id="changes">
-      <div class="review-header">
-        <div>
-          <h2>Changes worth checking</h2>
-          <p class="review-note">Problems much higher on one sampled day than on the other days in the common window. Responds to the Borough and Problem filters.</p>
+
+    <section class="section cta-section" id="portal-cta">
+      <div class="wrap">
+        <div class="cta-panel glass-panel reveal-on-scroll">
+          <div class="cta-glow" aria-hidden="true"></div>
+          <p class="section-eyebrow">AUTHORITY COMMAND ACCESS</p>
+          <h2 class="cta-title">Better insights. Smarter city operations.</h2>
+          <p class="cta-copy">
+            Launch the City311 Connect dashboard to inspect agency backlogs, cross-borough metrics, single-day changes, and individual request records.
+          </p>
+          <a class="btn-primary btn-large" href="dashboard.html">
+            <span>ENTER AUTHORITY PORTAL</span>
+            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
         </div>
       </div>
-      <div class="table-scroll" tabindex="0" aria-label="Changes worth checking table">
-        <table>
-          <thead><tr>
-            <th scope="col">Day</th>
-            <th scope="col">Problem</th>
-            <th scope="col">Requests</th>
-            <th scope="col">Average on other days</th>
-            <th scope="col">× higher</th>
-          </tr></thead>
-          <tbody id="changes-rows"></tbody>
-        </table>
-      </div>
-      <p id="changes-note" class="review-note"></p>
-      <p id="changes-lead-note" class="review-note">Flags are leads: baselines use few days and small counts can be chance.</p>
     </section>
-    <div class="charts">
-      <section class="panel">
-        <h2>Requests by borough</h2>
-        <div id="borough-chart"></div>
-        <p id="borough-caption" class="review-note chart-caption" hidden></p>
-      </section>
-      <section class="panel">
-        <h2 id="day-chart-title">Requests by day within the common window</h2>
-        <div id="day-chart"></div>
-        <p id="day-caption" class="review-note chart-caption" hidden></p>
-      </section>
-    </div>
-    <section class="panel request-panel" id="request-panel">
-      <div class="table-heading">
-        <h2>Request log</h2>
-        <div class="table-actions">
-          <span id="page-label"></span>
-          <button id="download-csv" type="button" disabled>Download CSV</button>
-        </div>
-      </div>
-      <div id="focus-banner" class="focus-banner" tabindex="-1" hidden>
-        <span id="focus-text"></span>
-        <button id="clear-focus" type="button">Clear</button>
-      </div>
-      <div id="handoff-box" class="handoff-box" hidden>
-        <p id="handoff-text"></p>
-        <div class="handoff-actions">
-          <button id="copy-handoff" type="button">Copy</button>
-          <span id="copy-status" class="review-note" role="status"></span>
-        </div>
-      </div>
-      <div class="table-scroll" tabindex="0" aria-label="Request log table">
-        <table>
-          <thead><tr>
-            <th scope="col">Request</th><th scope="col" aria-sort="descending"><button type="button" data-sort="createdStamp">Created</button></th>
-            <th scope="col">Problem</th><th scope="col">Borough</th>
-            <th scope="col">Agency</th><th scope="col"><button type="button" data-sort="status">Status</button></th>
-            <th scope="col"><button type="button" data-sort="elapsed">Close time</button></th>
-            <th scope="col"><button type="button" data-sort="ageHours">Age (days)</button></th>
-          </tr></thead>
-          <tbody id="requests"></tbody>
-        </table>
-      </div>
-      <nav class="pager" aria-label="Request pages">
-        <button id="prev" type="button">Previous</button>
-        <button id="next" type="button">Next</button>
-      </nav>
-    </section>
-    <details class="panel" id="limits" open>
-      <summary>What this can and can't tell you</summary>
-      <div class="limits-body">
-        <div id="limits-computed"></div>
-        <ul class="limits-list">
-          <li>Unresolved is judged by status and closed date as of the file's latest date, not as of today.</li>
-          <li>Counts and percentages are for this sample only; they are not city-wide totals and not adjusted for population.</li>
-          <li>A high % unresolved shows where to look first, not why.</li>
-          <li>Small-count change flags (&lt;100 requests) are leads, not findings; baselines use only a few days, and the common window is fixed from the whole file.</li>
-        </ul>
-        <h3>Next steps</h3>
-        <ul class="limits-list">
-          <li>Longer date range covering matching weekdays</li>
-          <li>Full-day volume beyond the common early-morning window</li>
-          <li>Population or workload normalisation</li>
-          <li>Live data from the NYC Open Data API</li>
-          <li>Compare problem mix within a borough and investigate flagged single-day changes</li>
-        </ul>
-      </div>
-    </details>
-    <footer><a href="DATA_SOURCE.md">Data source</a></footer>
   </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div class="footer-brand">
+        <strong>City311 Connect</strong>
+        <p class="footer-tagline">The city, responding smarter.</p>
+        <p class="footer-copy">
+          Static client-side municipal triage prototype. No backend or tracking cookies; analysis executes directly in your browser.
+        </p>
+      </div>
+
+      <div class="footer-nav">
+        <h3>Platform</h3>
+        <ul>
+          <li><a href="#hero">Home</a></li>
+          <li><a href="#about">About</a></li>
+          <li><a href="#capabilities">Capabilities</a></li>
+          <li><a href="#how-it-works">How It Works</a></li>
+          <li><a href="dashboard.html">Authority Portal</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-transparency">
+        <h3>Dataset Transparency Note</h3>
+        <p>
+          Bundled sample values reflect 8,000 NYC Open Data 311 requests (first 2,000 rows each from Aug 4, 12, 21, and 30, 2026). Street addresses and GPS coordinates are omitted in the extract; hero map markers and links are a stylized visual simulation rather than real-time location telemetry.
+        </p>
+        <a class="footer-link" href="DATA_SOURCE.md">Read DATA_SOURCE.md</a>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>

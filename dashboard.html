@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>City 311 Connect</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="board.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap header-row">
+      <div>
+        <h1>City 311 Connect</h1>
+        <p id="source-name">NYC service requests</p>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <form id="filters" aria-label="Request filters">
+      <label>Borough<select id="borough"></select></label>
+      <label>Problem<select id="problem"></select></label>
+      <button type="reset">Clear filters</button>
+    </form>
+    <p id="status" role="status">Loading the request sample…</p>
+    <p id="as-of" hidden></p>
+    <div id="quality-notes" hidden></div>
+    <section class="panel briefing-bar" id="briefing-bar" hidden>
+      <div class="briefing-actions">
+        <button id="copy-briefing" type="button">Copy shift briefing</button>
+        <span id="briefing-status" class="review-note" role="status"></span>
+      </div>
+      <details id="briefing-preview" class="briefing-preview">
+        <summary>Preview shift briefing</summary>
+        <pre id="briefing-text"></pre>
+      </details>
+    </section>
+    <section class="totals" aria-label="Request figures">
+      <article><span>Matching requests</span><strong id="count">—</strong></article>
+      <article><span>Median time to close (closed requests only)</span><strong id="elapsed">—</strong><span id="elapsed-meta"></span></article>
+    </section>
+    <section class="panel" id="review-first">
+      <div class="review-header">
+        <div>
+          <h2>Review first</h2>
+          <p class="review-note">Minimum 20 requests per group. Responds to the Borough and Problem filters.</p>
+        </div>
+        <div class="review-controls">
+          <label>Group by
+            <select id="review-group">
+              <option value="agency" selected>Agency</option>
+              <option value="agency-problem">Agency + problem</option>
+            </select>
+          </label>
+          <label>Sort by
+            <select id="review-sort">
+              <option value="share" selected>Share unresolved</option>
+              <option value="unresolved">Unresolved count</option>
+              <option value="oldestHours">Oldest unresolved age</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="table-scroll" tabindex="0" aria-label="Review first table">
+        <table>
+          <thead id="review-head"></thead>
+          <tbody id="review-rows"></tbody>
+        </table>
+      </div>
+      <p id="review-small" class="review-note" hidden></p>
+      <p id="review-caveat" class="review-note" hidden></p>
+      <p id="review-age-note" class="review-note" hidden></p>
+    </section>
+    <section class="panel" id="borough-compare">
+      <div class="review-header">
+        <div>
+          <h2>Compare boroughs</h2>
+          <p class="review-note">Minimum 20 requests to rank. Respects Problem filter; ignores Borough filter. Click a borough to filter.</p>
+        </div>
+        <div class="review-controls">
+          <label>Compare within
+            <select id="compare-agency"></select>
+          </label>
+        </div>
+      </div>
+      <div class="table-scroll" tabindex="0" aria-label="Compare boroughs table">
+        <table>
+          <thead id="compare-head"></thead>
+          <tbody id="compare-rows"></tbody>
+        </table>
+      </div>
+      <p id="compare-note" class="review-note" hidden></p>
+    </section>
+    <section class="panel" id="changes">
+      <div class="review-header">
+        <div>
+          <h2>Changes worth checking</h2>
+          <p class="review-note">Problems much higher on one sampled day than on the other days in the common window. Responds to the Borough and Problem filters.</p>
+        </div>
+      </div>
+      <div class="table-scroll" tabindex="0" aria-label="Changes worth checking table">
+        <table>
+          <thead><tr>
+            <th scope="col">Day</th>
+            <th scope="col">Problem</th>
+            <th scope="col">Requests</th>
+            <th scope="col">Average on other days</th>
+            <th scope="col">× higher</th>
+          </tr></thead>
+          <tbody id="changes-rows"></tbody>
+        </table>
+      </div>
+      <p id="changes-note" class="review-note"></p>
+      <p id="changes-lead-note" class="review-note">Flags are leads: baselines use few days and small counts can be chance.</p>
+    </section>
+    <div class="charts">
+      <section class="panel">
+        <h2>Requests by borough</h2>
+        <div id="borough-chart"></div>
+        <p id="borough-caption" class="review-note chart-caption" hidden></p>
+      </section>
+      <section class="panel">
+        <h2 id="day-chart-title">Requests by day within the common window</h2>
+        <div id="day-chart"></div>
+        <p id="day-caption" class="review-note chart-caption" hidden></p>
+      </section>
+    </div>
+    <section class="panel request-panel" id="request-panel">
+      <div class="table-heading">
+        <h2>Request log</h2>
+        <div class="table-actions">
+          <span id="page-label"></span>
+          <button id="download-csv" type="button" disabled>Download CSV</button>
+        </div>
+      </div>
+      <div id="focus-banner" class="focus-banner" tabindex="-1" hidden>
+        <span id="focus-text"></span>
+        <button id="clear-focus" type="button">Clear</button>
+      </div>
+      <div id="handoff-box" class="handoff-box" hidden>
+        <p id="handoff-text"></p>
+        <div class="handoff-actions">
+          <button id="copy-handoff" type="button">Copy</button>
+          <span id="copy-status" class="review-note" role="status"></span>
+        </div>
+      </div>
+      <div class="table-scroll" tabindex="0" aria-label="Request log table">
+        <table>
+          <thead><tr>
+            <th scope="col">Request</th><th scope="col" aria-sort="descending"><button type="button" data-sort="createdStamp">Created</button></th>
+            <th scope="col">Problem</th><th scope="col">Borough</th>
+            <th scope="col">Agency</th><th scope="col"><button type="button" data-sort="status">Status</button></th>
+            <th scope="col"><button type="button" data-sort="elapsed">Close time</button></th>
+            <th scope="col"><button type="button" data-sort="ageHours">Age (days)</button></th>
+          </tr></thead>
+          <tbody id="requests"></tbody>
+        </table>
+      </div>
+      <nav class="pager" aria-label="Request pages">
+        <button id="prev" type="button">Previous</button>
+        <button id="next" type="button">Next</button>
+      </nav>
+    </section>
+    <details class="panel" id="limits" open>
+      <summary>What this can and can't tell you</summary>
+      <div class="limits-body">
+        <div id="limits-computed"></div>
+        <ul class="limits-list">
+          <li>Unresolved is judged by status and closed date as of the file's latest date, not as of today.</li>
+          <li>Counts and percentages are for this sample only; they are not city-wide totals and not adjusted for population.</li>
+          <li>A high % unresolved shows where to look first, not why.</li>
+          <li>Small-count change flags (&lt;100 requests) are leads, not findings; baselines use only a few days, and the common window is fixed from the whole file.</li>
+        </ul>
+        <h3>Next steps</h3>
+        <ul class="limits-list">
+          <li>Longer date range covering matching weekdays</li>
+          <li>Full-day volume beyond the common early-morning window</li>
+          <li>Population or workload normalisation</li>
+          <li>Live data from the NYC Open Data API</li>
+          <li>Compare problem mix within a borough and investigate flagged single-day changes</li>
+        </ul>
+      </div>
+    </details>
+    <footer><a href="DATA_SOURCE.md">Data source</a></footer>
+  </main>
+</body>
+</html>
