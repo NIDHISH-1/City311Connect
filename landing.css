@@ -6,8 +6,8 @@
   --border-glass: rgba(56, 189, 248, 0.18);
   --border-strong: rgba(56, 189, 248, 0.42);
   --text-main: #eef6ff;
-  --text-muted: #93abc9;
-  --text-dim: #6680a1;
+  --text-muted: #a2b8d4;
+  --text-dim: #8da6c6;
   --cyan: #22d3ee;
   --cyan-soft: #7dd3fc;
   --blue: #2563eb;
@@ -29,7 +29,7 @@ html {
 
 body {
   margin: 0;
-  font-family: "Inter", "SF Pro Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   background: radial-gradient(circle at 18% 12%, #0c1f45 0%, var(--bg-navy) 42%, var(--bg-obsidian) 100%);
   color: var(--text-main);
   line-height: 1.55;
@@ -1389,6 +1389,33 @@ button:focus-visible,
   .btn-primary,
   .btn-secondary {
     justify-content: center;
+  }
+}
+
+@media (max-height: 820px) and (min-width: 1121px) {
+  .hero {
+    padding-top: 4.4rem;
+    padding-bottom: 2.6rem;
+  }
+
+  .hero-stage {
+    gap: 0.55rem 0.9rem;
+  }
+
+  .map-viewport {
+    max-height: 345px;
+  }
+
+  .float-card {
+    padding: 0.55rem 0.85rem;
+  }
+
+  .card-value {
+    font-size: 1.24rem;
+  }
+
+  .scroll-indicator {
+    bottom: 0.65rem;
   }
 }
 

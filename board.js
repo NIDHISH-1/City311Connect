@@ -127,16 +127,33 @@ function requestDetailRow(request) {
 function requestRow(request) {
   const row = document.createElement("tr");
   row.className = "req-row";
+  const isExpanded = expandedRequestId === request.id;
   const ageText = request.unresolved && Number.isFinite(request.ageHours)
     ? (request.ageHours / 24).toFixed(1)
     : "—";
+  const toggleRow = () => {
+    expandedRequestId = isExpanded ? null : request.id;
+    showTable(currentLogRows);
+  };
   const cells = [
     request.id, request.created, request.problem, request.borough, request.agency,
     request.status, hoursText(request.elapsed), ageText,
   ];
   cells.forEach((value, idx) => {
     const cell = document.createElement("td");
-    if (idx === 5 && value) {
+    if (idx === 0) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "row-link";
+      btn.textContent = value || "—";
+      btn.setAttribute("aria-expanded", String(isExpanded));
+      btn.setAttribute("aria-label", (isExpanded ? "Hide" : "Inspect") + " request " + (value || "unknown"));
+      btn.addEventListener("click", event => {
+        event.stopPropagation();
+        toggleRow();
+      });
+      cell.append(btn);
+    } else if (idx === 5 && value) {
       const chip = document.createElement("span");
       chip.className = "status-chip " + (request.unresolved ? "chip-open" : "chip-closed");
       chip.textContent = value;
@@ -146,10 +163,7 @@ function requestRow(request) {
     }
     row.append(cell);
   });
-  row.addEventListener("click", () => {
-    expandedRequestId = expandedRequestId === request.id ? null : request.id;
-    showTable(currentLogRows);
-  });
+  row.addEventListener("click", toggleRow);
   return row;
 }
 

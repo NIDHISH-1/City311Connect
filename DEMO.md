@@ -2,9 +2,9 @@
 
 ## Walkthrough
 
-1. **Open the page (0:00–0:08)**
-   Serve with `python -m http.server 8000 --bind 127.0.0.1` and open `http://127.0.0.1:8000/`.
-   The header reports **8,000 requests loaded**, **Latest date in this file: Dec 4, 2026. Unresolved = status not Closed, or no closed date.**, and clickable data-quality notes (`257` blank closed dates, `11` negative close times, `4` unspecified boroughs, `39` status/date mismatches). **Copy shift briefing** (with collapsible preview) summarizes the top 3 desks, the top Aug 30 change, and the sample limits. **Totals** shows `8,000` matching requests and closed median **3.7 h** (`p90 308.0 h`, `n = 7,732`).
+1. **Open the page & sign in (0:00–0:08)**
+   Serve with `python -m http.server 8000 --bind 127.0.0.1` and open `http://127.0.0.1:8000/` (`index.html`), click **Authority Portal Login** (`login.html`), use the demo credentials (`authority@city311.demo` / `City311Demo!2026`, frontend-only demo flow), and enter the Command Center (`dashboard.html`).
+   The header reports **8,000 requests loaded**, **Latest date in this file: Dec 4, 2026. Unresolved = status not Closed, or no closed date.**, and clickable data-quality notices (`257` blank closed dates, `11` negative close times, `4` unspecified boroughs, `39` status/date mismatches). **Shift briefing** summarizes the top 3 desks, the top Aug 30 change, and the sample limits. **Overview KPI cards** show `8,000` Total, `296` Open (`3.7%`), `7,704` Resolved (`Median close 3.7 h · p90 308.0 h · n = 7,732`), and `14` Agencies.
 
 2. **Review first shows TLC and DPR on top (0:08–0:16)**
    In **Review first** (default **Group by: Agency**, **Sort by: Share unresolved**, minimum `20` requests, `3` small groups not ranked):
