@@ -212,7 +212,7 @@ button:disabled {
   color: inherit;
   text-align: left;
 }
-.row-link:hover {
+button.row-link:hover {
   background: transparent;
   text-decoration: underline;
 }

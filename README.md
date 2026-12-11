@@ -1,19 +1,41 @@
 # City 311 Dashboard
 
-Read [PS.md](PS.md) for the challenge and [START-HERE.md](START-HERE.md) for a quick walkthrough.
+A static, zero-dependency vanilla JS dashboard for morning 311 operations triage. It supports one core decision: **which agency (or agency + problem) desk to review first** based on unresolved backlog share and age, while flagging sample limits and cross-borough differences.
 
-I put the borough counts on a page for the morning operations meeting.
-The desk can narrow it down to a single problem or borough.
+## Run locally
 
 ```sh
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open http://127.0.0.1:8000/ from the computer serving the folder. The
-bundled file is a sample from NYC Open Data. Use **Open CSV** for another
-extract with the same columns. The browser reads that file locally.
-The bundled file holds the first 2,000 requests from each of four days, so it only covers the early part of each day.
+Open `http://127.0.0.1:8000/`. The dashboard loads `data/requests.csv` (`8,000` NYC 311 rows) automatically. Use **Open CSV** to inspect another extract locally in the browser; required columns (case-insensitive, NYC Open Data aliases supported) are `Unique Key`, `Created Date`, `Closed Date`, `Agency`, `Problem` (`Complaint Type`), `Borough`, and `Status`. Both US (`MM/DD/YYYY hh:mm:ss AM/PM`) and ISO-8601 timestamps are accepted. If a load fails, `#status` names the missing column or bad row and previously loaded data stays visible.
 
-The table is a quick look at recent requests. The closure figures and
-timeline still need a second look. See [my notes](DEVLOG.md) and
-[data source](DATA_SOURCE.md).
+## Panels
+
+- **Totals**: Matching request count and **Median time to close (closed requests only)** with `p90` and closed `n`.
+- **Review first**: Ranks groups (`>= 20` requests; smaller groups counted below the table) by **Share unresolved**, **Unresolved count**, or **Oldest unresolved age**, grouped by **Agency** or **Agency + problem**. Responds to the **Borough** filter and ignores **Problem**.
+- **Compare boroughs**: Shows `% unresolved` bars (`0–100%`), request/unresolved counts, median/p90 close hours, `closed n`, and **NYPD share** (hidden when **Compare within** selects an agency). Respects **Problem** and ignores **Borough**; clicking a borough filters the page to it.
+- **Charts & Request log**: Daily and borough bar charts (starting at `0`) plus a sortable, paginated request table.
+- **What this can and can't tell you**: Collapsible (`<details open>`) panel computing days, per-day created-time windows, `asOf`, quality counts, fixed caveats, and next steps.
+
+## Definitions
+
+- **As-of date (`asOf`)**: Latest `Created Date` or `Closed Date` in the loaded file (`Dec 4, 2026` in the sample). Unresolved ages are measured against `asOf`, never the current wall-clock date.
+- **Unresolved**: `Status` (trimmed, lowercased) is not `"closed"`, **or** `Closed Date` is blank/unparseable (`296` rows in the sample).
+- **Median / p90 close time**: Linear-interpolated 50th and 90th percentiles over rows with valid `Closed Date >= Created Date` (`n = 7,732`, median `3.7 h`, p90 `308.0 h`; `257` blank closed dates and `11` negative close times are excluded from close-time stats).
+
+## Limits
+
+The bundled extract holds only the first `2,000` requests of `4` days (`Aug 4, 12, 21, 30, 2026`) from early morning windows (`12:00 AM`–`8:51 AM`; `4:33 AM` on `Aug 30`). Daily totals are not comparable, and counts are not adjusted for population or full-day volume.
+
+## Tests
+
+```sh
+node tests/run-all.mjs
+```
+
+Runs `tests/make-fixtures.mjs` and all `tests/*.test.mjs` scripts using Node built-ins only. See [tests/README.md](tests/README.md) for fixture details.
+
+## Data source and terms
+
+Bundled sample and public-use terms are documented in [DATA_SOURCE.md](DATA_SOURCE.md).
