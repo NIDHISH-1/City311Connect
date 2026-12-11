@@ -6,6 +6,7 @@ import {
   validateReportDraft,
   validateResidentRegistration,
 } from "../lib/report-rules.js";
+import {ruleBasedTriage, SEVERITY_LEVELS} from "../lib/triage.js";
 
 const DB_NAME = "city311";
 const DB_VERSION = 1;
@@ -313,6 +314,7 @@ export function createReportsStore(adapter = createIndexedDbAdapter()) {
         size: Number(item.size ?? item.blob?.size ?? 0),
         name: String(item.name || "attachment"),
         blob: item.blob,
+        buffer: item.buffer,
       });
     }
     return report;
@@ -381,6 +383,54 @@ export function createReportsStore(adapter = createIndexedDbAdapter()) {
     return adapter.putReport(report);
   }
 
+  async function runReportTriage(reportId) {
+    const report = await adapter.getReport(reportId);
+    if (!report) throw new Error(`Report not found: ${reportId}`);
+    const media = await adapter.getMediaByReport(reportId);
+    report.triage = ruleBasedTriage(report, media.length);
+    report.updatedAt = new Date().toISOString();
+    return adapter.putReport(report);
+  }
+
+  async function updateAuthorityReport(reportId, {
+    status = undefined,
+    assignedAgency = undefined,
+    priority = undefined,
+    note = "",
+    at = new Date().toISOString(),
+  } = {}) {
+    const report = await adapter.getReport(reportId);
+    if (!report) throw new Error(`Report not found: ${reportId}`);
+    const nextStatus = status || report.status;
+    const nextAgency = assignedAgency !== undefined ? (assignedAgency || null) : report.assignedAgency;
+    const nextPriority = priority !== undefined
+      ? (SEVERITY_LEVELS.includes(priority) ? priority : null)
+      : report.priority;
+
+    if (nextStatus !== report.status) {
+      const updated = await updateStatus(reportId, nextStatus, {
+        actorRole: "authority",
+        assignedAgency: nextAgency,
+        note: note || `Updated status to ${nextStatus}`,
+        at,
+      });
+      updated.priority = nextPriority;
+      return adapter.putReport(updated);
+    }
+
+    report.assignedAgency = nextAgency;
+    report.priority = nextPriority;
+    await adapter.putReport(report);
+    return appendTimeline(reportId, {
+      at,
+      actorRole: "authority",
+      oldStatus: report.status,
+      newStatus: report.status,
+      assignedAgency: nextAgency,
+      note: note || `Updated assignment (${nextAgency || "Unassigned"}, priority ${nextPriority || "Unset"})`,
+    });
+  }
+
   return {
     registerResident,
     loginResident,
@@ -391,24 +441,176 @@ export function createReportsStore(adapter = createIndexedDbAdapter()) {
     getMedia,
     appendTimeline,
     updateStatus,
+    runReportTriage,
+    updateAuthorityReport,
   };
 }
 
-let defaultStore = null;
-function getDefaultStore() {
-  if (!defaultStore) defaultStore = createReportsStore();
-  return defaultStore;
+async function blobToBase64(blob) {
+  const buf = await blob.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
 }
 
-export const registerResident = (...args) => getDefaultStore().registerResident(...args);
-export const loginResident = (...args) => getDefaultStore().loginResident(...args);
-export const createReport = (...args) => getDefaultStore().createReport(...args);
-export const getReport = (...args) => getDefaultStore().getReport(...args);
-export const listReportsByResident = (...args) => getDefaultStore().listReportsByResident(...args);
-export const listAllReports = (...args) => getDefaultStore().listAllReports(...args);
-export const getMedia = (...args) => getDefaultStore().getMedia(...args);
-export const appendTimeline = (...args) => getDefaultStore().appendTimeline(...args);
-export const updateStatus = (...args) => getDefaultStore().updateStatus(...args);
+async function apiFetch(url, options = {}) {
+  const res = await fetch(url, {
+    headers: {"Content-Type": "application/json", ...(options.headers || {})},
+    ...options,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || `Request failed (${res.status}).`);
+    if (data.fields) err.fields = data.fields;
+    throw err;
+  }
+  return data;
+}
+
+function createHttpStore() {
+  return {
+    async registerResident(payload) {
+      const data = await apiFetch("api/auth/register", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      return data.user;
+    },
+    async loginResident(payload) {
+      const data = await apiFetch("api/auth/login", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      return data.user;
+    },
+    async createReport(draft, mediaItems = []) {
+      const media = [];
+      for (const item of mediaItems || []) {
+        const dataBase64 = item.blob ? await blobToBase64(item.blob) : "";
+        media.push({
+          kind: item.kind,
+          mime: item.mime || item.blob?.type || "",
+          size: Number(item.size ?? item.blob?.size ?? 0),
+          name: item.name || "attachment",
+          dataBase64,
+        });
+      }
+      const data = await apiFetch("api/reports", {
+        method: "POST",
+        body: JSON.stringify({draft, media}),
+      });
+      return data.report;
+    },
+    async getReport(reportId) {
+      const data = await apiFetch(`api/reports/${encodeURIComponent(reportId)}`);
+      return data.report;
+    },
+    async listReportsByResident(residentId) {
+      const data = await apiFetch(`api/reports?residentId=${encodeURIComponent(residentId)}`);
+      return data.reports || [];
+    },
+    async listAllReports() {
+      const data = await apiFetch("api/reports");
+      return data.reports || [];
+    },
+    async getMedia(reportId) {
+      const data = await apiFetch(`api/media/${encodeURIComponent(reportId)}`);
+      return (data.media || []).map(item => ({
+        ...item,
+        url: item.url ? item.url.replace(/^\//, "") : "",
+      }));
+    },
+    async appendTimeline(reportId, entry) {
+      const data = await apiFetch(`api/reports/${encodeURIComponent(reportId)}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          actorRole: entry.actorRole || "authority",
+          note: entry.note,
+          assignedAgency: entry.assignedAgency,
+        }),
+      });
+      return data.report;
+    },
+    async updateStatus(reportId, newStatus, opts = {}) {
+      const data = await apiFetch(`api/reports/${encodeURIComponent(reportId)}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          status: newStatus,
+          actorRole: opts.actorRole || "resident",
+          assignedAgency: opts.assignedAgency,
+          priority: opts.priority,
+          note: opts.note,
+        }),
+      });
+      return data.report;
+    },
+    async runReportTriage(reportId) {
+      const data = await apiFetch(`api/reports/${encodeURIComponent(reportId)}/triage`, {
+        method: "POST",
+      });
+      return data.report;
+    },
+    async updateAuthorityReport(reportId, patch) {
+      const data = await apiFetch(`api/reports/${encodeURIComponent(reportId)}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({...patch, actorRole: "authority"}),
+      });
+      return data.report;
+    },
+  };
+}
+
+let resolvedModePromise = null;
+export async function getBackendStatus() {
+  if (!resolvedModePromise) {
+    resolvedModePromise = (async () => {
+      if (typeof fetch !== "function" || typeof location === "undefined" || !String(location.protocol).startsWith("http")) {
+        return {mode: "indexeddb", llmProvider: "rule-based"};
+      }
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 900);
+        const res = await fetch("api/health", {signal: controller.signal, cache: "no-store"});
+        clearTimeout(timer);
+        if (res.ok) {
+          const health = await res.json();
+          if (health?.backend === "node-sqlite") {
+            return {mode: "node-sqlite", llmProvider: health.llmProvider || "rule-based"};
+          }
+        }
+      } catch {
+        // Static hosting (GitHub Pages or python -m http.server) -> fallback gracefully to IndexedDB.
+      }
+      return {mode: "indexeddb", llmProvider: "rule-based"};
+    })();
+  }
+  return resolvedModePromise;
+}
+
+let defaultIndexedStore = null;
+const defaultHttpStore = createHttpStore();
+async function getActiveStore() {
+  const status = await getBackendStatus();
+  if (status.mode === "node-sqlite") return defaultHttpStore;
+  if (!defaultIndexedStore) defaultIndexedStore = createReportsStore();
+  return defaultIndexedStore;
+}
+
+export const registerResident = async (...args) => (await getActiveStore()).registerResident(...args);
+export const loginResident = async (...args) => (await getActiveStore()).loginResident(...args);
+export const createReport = async (...args) => (await getActiveStore()).createReport(...args);
+export const getReport = async (...args) => (await getActiveStore()).getReport(...args);
+export const listReportsByResident = async (...args) => (await getActiveStore()).listReportsByResident(...args);
+export const listAllReports = async (...args) => (await getActiveStore()).listAllReports(...args);
+export const getMedia = async (...args) => (await getActiveStore()).getMedia(...args);
+export const appendTimeline = async (...args) => (await getActiveStore()).appendTimeline(...args);
+export const updateStatus = async (...args) => (await getActiveStore()).updateStatus(...args);
+export const runReportTriage = async (...args) => (await getActiveStore()).runReportTriage(...args);
+export const updateAuthorityReport = async (...args) => (await getActiveStore()).updateAuthorityReport(...args);
 
 export function getResidentSession() {
   try {

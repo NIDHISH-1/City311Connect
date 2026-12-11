@@ -5,8 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>City311 Connect — Operations Command Center</title>
   <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
   <link rel="stylesheet" href="style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin="anonymous" referrerpolicy="no-referrer" onerror="window.__leafletFailed=true"></script>
   <script type="module" src="board.js"></script>
+  <script type="module" src="intake.js"></script>
 </head>
 <body>
   <div class="app-shell" id="app-shell">
@@ -61,6 +64,10 @@
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5.5 3.5h6.5l3.5 3.5v9.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1zM7.5 10h5m-5 3h5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span>Shift Briefing</span>
         </a>
+        <a class="nav-item" href="#resident-intake" data-nav="resident-intake" data-title="Resident Intake">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 4.5h12v7.5H8.5L5 15.5V12H4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="7.5" cy="8.2" r="0.9" fill="currentColor"/><circle cx="10" cy="8.2" r="0.9" fill="currentColor"/><circle cx="12.5" cy="8.2" r="0.9" fill="currentColor"/></svg>
+          <span>Resident Intake</span>
+        </a>
       </nav>
 
       <div class="sidebar-bottom">
@@ -100,6 +107,10 @@
             <span class="status-pill" id="status" role="status">Loading the request sample…</span>
           </div>
 
+          <a class="quality-bell" href="#resident-intake" id="intake-count-pill" title="Jump to resident intake queue">
+            <span class="bell-dot" style="background: var(--cyan);" aria-hidden="true"></span>
+            <span id="intake-pill-text">Intake queue: 0</span>
+          </a>
           <a class="quality-bell" href="#quality-section" id="quality-alert-pill" title="Jump to data quality findings">
             <span class="bell-dot" aria-hidden="true"></span>
             <span id="quality-bell-text">Quality checks</span>
@@ -440,6 +451,195 @@
           </details>
         </section>
 
+        <section class="panel command-panel" id="resident-intake" aria-labelledby="resident-intake-heading">
+          <div class="panel-head-row">
+            <div>
+              <span class="panel-kicker">Phase 5 · Resident submissions</span>
+              <h2 id="resident-intake-heading">Resident Intake Queue</h2>
+            </div>
+            <div class="intake-head-controls">
+              <span class="intake-mode-badge" id="intake-mode-badge">Checking store…</span>
+              <button type="button" id="intake-refresh" class="btn-secondary">Refresh queue</button>
+            </div>
+          </div>
+          <p class="panel-subtitle">Review resident-submitted reports separately from the 8,000-row historical 311 CSV dataset. Triage labels are suggestions requiring human authority confirmation.</p>
+
+          <div class="intake-toolbar">
+            <label class="control">
+              <span>Search intake</span>
+              <input type="search" id="intake-search" placeholder="Report ID, resident, description…">
+            </label>
+            <label class="control">
+              <span>Status</span>
+              <select id="intake-status-filter">
+                <option value="">All statuses</option>
+                <option value="Submitted">Submitted</option>
+                <option value="In Review">In Review</option>
+                <option value="Assigned">Assigned</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Resolved">Resolved</option>
+                <option value="Closed">Closed</option>
+              </select>
+            </label>
+            <label class="control">
+              <span>Agency</span>
+              <select id="intake-agency-filter">
+                <option value="">All agencies</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="intake-layout">
+            <div class="intake-main-col">
+              <div class="intake-map-card">
+                <div class="intake-map-head">
+                  <h3>Submitted Pin Locations</h3>
+                  <span class="intake-map-hint" id="intake-map-hint">NYC bounding box · click a marker to inspect</span>
+                </div>
+                <div class="intake-map-box" id="intake-map-box">
+                  <div id="intake-map" class="intake-map" aria-label="Resident report locations map"></div>
+                </div>
+                <div id="intake-map-fallback" class="intake-map-fallback" hidden>
+                  Interactive map unavailable. Select any report row below to inspect exact coordinates and borough.
+                </div>
+              </div>
+
+              <div class="table-wrap">
+                <table class="intake-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Report ID</th>
+                      <th scope="col">Category</th>
+                      <th scope="col">Agency</th>
+                      <th scope="col">Borough</th>
+                      <th scope="col">Priority</th>
+                      <th scope="col">Status</th>
+                      <th scope="col" class="num">Media</th>
+                    </tr>
+                  </thead>
+                  <tbody id="intake-rows"></tbody>
+                </table>
+              </div>
+              <div class="empty-state" id="intake-empty" hidden>
+                No resident reports match the current filters yet. Residents can submit issues via the Resident Portal.
+              </div>
+            </div>
+
+            <aside class="intake-detail" id="intake-detail" aria-live="polite">
+              <div class="intake-detail-empty" id="intake-detail-empty">
+                Select a resident report from the queue or map to inspect evidence, run triage, and assign an agency.
+              </div>
+
+              <div id="intake-detail-body" hidden>
+                <div class="intake-detail-head">
+                  <div>
+                    <code id="intake-detail-id" class="intake-id-code"></code>
+                    <h3 id="intake-detail-category"></h3>
+                    <p class="intake-detail-sub" id="intake-detail-meta"></p>
+                  </div>
+                  <div class="intake-detail-pills">
+                    <span class="intake-status-pill" id="intake-detail-status"></span>
+                    <span class="intake-priority-pill" id="intake-detail-priority" hidden></span>
+                  </div>
+                </div>
+
+                <dl class="intake-meta-grid">
+                  <div><dt>Resident</dt><dd id="intake-detail-resident"></dd></div>
+                  <div><dt>Borough</dt><dd id="intake-detail-borough"></dd></div>
+                  <div><dt>Coordinates</dt><dd id="intake-detail-coords"></dd></div>
+                  <div><dt>Address label</dt><dd id="intake-detail-address"></dd></div>
+                  <div><dt>Suggested agency</dt><dd id="intake-detail-suggested"></dd></div>
+                  <div><dt>Assigned agency</dt><dd id="intake-detail-assigned"></dd></div>
+                </dl>
+
+                <div class="intake-block">
+                  <h4>Resident description</h4>
+                  <p id="intake-detail-desc" class="intake-detail-desc"></p>
+                </div>
+
+                <div class="intake-block">
+                  <div class="intake-block-head">
+                    <h4>Triage suggestion</h4>
+                    <button type="button" id="intake-triage-btn" class="btn-secondary">Run triage</button>
+                  </div>
+                  <div id="intake-triage-box" class="intake-triage-box">
+                    <p class="intake-triage-empty" id="intake-triage-empty">No triage generated yet.</p>
+                    <div id="intake-triage-content" hidden>
+                      <div class="intake-triage-top">
+                        <span class="intake-triage-source" id="intake-triage-source"></span>
+                        <span class="intake-priority-pill" id="intake-triage-severity"></span>
+                      </div>
+                      <p class="intake-triage-summary" id="intake-triage-summary"></p>
+                      <p class="intake-triage-meta" id="intake-triage-meta"></p>
+                      <p class="intake-triage-disclaimer" id="intake-triage-disclaimer"></p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="intake-block">
+                  <h4>Uploaded evidence</h4>
+                  <div id="intake-media-grid" class="intake-media-grid"></div>
+                  <p class="intake-muted" id="intake-media-empty" hidden>No photos or videos attached.</p>
+                </div>
+
+                <form id="intake-action-form" class="intake-action-form">
+                  <h4>Authority action</h4>
+                  <div class="intake-form-grid">
+                    <label class="control">
+                      <span>Assign agency</span>
+                      <select id="intake-assign-agency">
+                        <option value="">Unassigned</option>
+                        <option value="DOT">DOT — Transportation</option>
+                        <option value="NYPD">NYPD — Police</option>
+                        <option value="HPD">HPD — Housing</option>
+                        <option value="DSNY">DSNY — Sanitation</option>
+                        <option value="DPR">DPR — Parks</option>
+                        <option value="DEP">DEP — Environmental Protection</option>
+                        <option value="DOB">DOB — Buildings</option>
+                        <option value="311">311 — General Intake</option>
+                      </select>
+                    </label>
+                    <label class="control">
+                      <span>Priority</span>
+                      <select id="intake-priority">
+                        <option value="">Unset</option>
+                        <option value="Low">Low</option>
+                        <option value="Medium">Medium</option>
+                        <option value="High">High</option>
+                        <option value="Urgent">Urgent</option>
+                      </select>
+                    </label>
+                    <label class="control">
+                      <span>Status</span>
+                      <select id="intake-update-status">
+                        <option value="Submitted">Submitted</option>
+                        <option value="In Review">In Review</option>
+                        <option value="Assigned">Assigned</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Resolved">Resolved</option>
+                        <option value="Closed">Closed</option>
+                      </select>
+                    </label>
+                  </div>
+                  <label class="control intake-note-field">
+                    <span>Timeline update note</span>
+                    <textarea id="intake-note" rows="2" maxlength="500" placeholder="Optional authority dispatch or review note…"></textarea>
+                  </label>
+                  <div class="intake-form-actions">
+                    <button type="submit" id="intake-save-btn" class="btn-primary">Save authority update</button>
+                    <span id="intake-form-msg" class="intake-form-msg" role="status" aria-live="polite"></span>
+                  </div>
+                </form>
+
+                <div class="intake-block">
+                  <h4>Timeline</h4>
+                  <ol id="intake-timeline" class="intake-timeline"></ol>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </section>
+
         <footer class="workspace-footer">
           <div>
             <strong>City311 Connect</strong> · <a href="DATA_SOURCE.md">Data source &amp; NYC Open Data terms</a> · <a href="index.html">Landing page</a>
@@ -451,5 +651,16 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <div class="intake-lightbox" id="intake-lightbox" role="dialog" aria-modal="true" aria-label="Uploaded photo viewer" hidden>
+    <div class="intake-lightbox-backdrop" id="intake-lightbox-backdrop"></div>
+    <div class="intake-lightbox-dialog">
+      <div class="intake-lightbox-head">
+        <span id="intake-lightbox-caption">Evidence photo</span>
+        <button type="button" id="intake-lightbox-close" class="btn-secondary" aria-label="Close photo viewer">Close</button>
+      </div>
+      <img id="intake-lightbox-img" alt="Resident uploaded evidence photo">
+    </div>
+  </div>
 </body>
 </html>

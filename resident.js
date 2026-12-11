@@ -44,12 +44,16 @@ let listObjectUrls = [];
 let detailObjectUrls = [];
 
 function revokeListUrls() {
-  for (const url of listObjectUrls) URL.revokeObjectURL(url);
+  for (const url of listObjectUrls) {
+    if (String(url).startsWith("blob:")) URL.revokeObjectURL(url);
+  }
   listObjectUrls = [];
 }
 
 function revokeDetailUrls() {
-  for (const url of detailObjectUrls) URL.revokeObjectURL(url);
+  for (const url of detailObjectUrls) {
+    if (String(url).startsWith("blob:")) URL.revokeObjectURL(url);
+  }
   detailObjectUrls = [];
 }
 
@@ -348,8 +352,12 @@ async function openReportDetail(reportId) {
   const statusEl = byId("detail-status");
   statusEl.textContent = report.status;
   statusEl.className = statusClass(report.status);
-  byId("detail-agency").textContent = report.suggestedAgency || "Unassigned / Other";
-  byId("detail-borough").textContent = report.borough;
+  byId("detail-agency").textContent = report.assignedAgency
+    ? `${report.assignedAgency} (assigned)`
+    : (report.suggestedAgency ? `${report.suggestedAgency} (suggested)` : "Unassigned / Other");
+  byId("detail-borough").textContent = report.priority
+    ? `${report.borough} · Priority: ${report.priority}`
+    : report.borough;
   byId("detail-coords").textContent = `${report.latitude.toFixed(5)}, ${report.longitude.toFixed(5)}`;
   byId("detail-address").textContent = report.addressLabel || "—";
   byId("detail-created").textContent = dateFormatter.format(new Date(report.createdAt));
@@ -398,8 +406,8 @@ async function openReportDetail(reportId) {
   if (mediaItems.length) {
     mediaBlock.hidden = false;
     for (const item of mediaItems) {
-      const url = URL.createObjectURL(item.blob);
-      detailObjectUrls.push(url);
+      const url = item.url || URL.createObjectURL(item.blob);
+      if (url.startsWith("blob:")) detailObjectUrls.push(url);
       if (item.kind === "image") {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -478,8 +486,8 @@ async function renderMyReports() {
     getMedia(report.id).then(items => {
       const photo = items.find(m => m.kind === "image");
       if (!photo) return;
-      const url = URL.createObjectURL(photo.blob);
-      listObjectUrls.push(url);
+      const url = photo.url || URL.createObjectURL(photo.blob);
+      if (url.startsWith("blob:")) listObjectUrls.push(url);
       const img = document.createElement("img");
       img.src = url;
       img.alt = "";
