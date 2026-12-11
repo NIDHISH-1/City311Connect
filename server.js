@@ -321,8 +321,8 @@ export function createApp({
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
 if (isMain) {
-  const host = "127.0.0.1";
-  const port = Number(process.env.PORT || 8000);
+  const host = process.env.HOST || "0.0.0.0";
+  const port = Number(process.env.PORT || 3000);
   const {server} = createApp();
   server.listen(port, host, () => {
     console.log(`City311 Connect server listening on http://${host}:${port} (LLM mode: ${activeLlmProvider()})`);

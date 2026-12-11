@@ -1,641 +1,2748 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>City311 Connect — The city, responding smarter.</title>
-  <meta name="description" content="Transforming urban service requests into actionable intelligence. Explore NYC 311 agency analysis, borough comparisons, unresolved backlogs, and operational changes.">
+  <meta name="description" content="Interactive 3D digital-twin city map of New York City for City311 Connect — transforming urban service requests into actionable civic intelligence.">
+  <meta property="og:title" content="City311 Connect — The city, responding smarter.">
+  <meta property="og:description" content="Interactive 3D digital-twin city map of New York City for City311 Connect.">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="landing.css">
-  <script type="module" src="landing.js"></script>
+  <link
+    id="maplibre-css"
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css"
+    onerror="window.__maplibreCssFailed = true"
+  >
+  <script
+    id="maplibre-js"
+    defer
+    src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"
+    onload="window.__maplibreLoaded = true"
+    onerror="window.__maplibreJsFailed = true"
+  ></script>
+  <style>
+    :root {
+      --bg-void: #050914;
+      --bg-navy: #081426;
+      --bg-navy-2: #0B1F35;
+      --cyan: #22D3EE;
+      --teal: #2DD4BF;
+      --text-white: #FFFFFF;
+      --text-primary: #F8FAFC;
+      --text-secondary: #CBD5E1;
+      --text-muted: #94A3B8;
+      --glass-bg: rgba(8, 20, 38, 0.8);
+      --glass-bg-strong: rgba(8, 20, 38, 0.92);
+      --glass-border: rgba(34, 211, 238, 0.24);
+      --glass-border-strong: rgba(34, 211, 238, 0.48);
+      --shadow-elev: 0 20px 50px rgba(2, 6, 16, 0.65);
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 9px;
+      --font-sans: "Plus Jakarta Sans", "Avenir Next", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      background: var(--bg-void);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100svh;
+      background: var(--bg-void);
+      color: var(--text-primary);
+      overflow-x: clip;
+      display: flex;
+      flex-direction: column;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Top Navigation Bar */
+    .topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      height: 64px;
+      padding: 0 clamp(16px, 3vw, 40px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      background: linear-gradient(180deg, rgba(5, 9, 20, 0.9) 0%, rgba(5, 9, 20, 0.4) 70%, rgba(5, 9, 20, 0) 100%);
+      pointer-events: none;
+    }
+
+    .topbar > * {
+      pointer-events: auto;
+    }
+
+    .topbar-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--text-white);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .topbar-brand svg {
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .topbar-nav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .topbar-link {
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      transition: color 180ms var(--ease-out);
+      padding: 6px 2px;
+    }
+
+    .topbar-link:hover,
+    .topbar-link:focus-visible {
+      color: var(--text-white);
+    }
+
+    .topbar-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 38px;
+      padding: 0 16px;
+      border-radius: var(--radius-sm);
+      font-size: 0.84rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: var(--text-white);
+      background: rgba(11, 31, 53, 0.78);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 180ms var(--ease-out), border-color 180ms var(--ease-out), transform 180ms var(--ease-out);
+    }
+
+    .topbar-cta:hover {
+      background: rgba(15, 42, 70, 0.94);
+      border-color: var(--glass-border-strong);
+      transform: translateY(-1px);
+    }
+
+    /* Main Hero Stage */
+    .page-main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+    }
+
+    #hero-map {
+      position: relative;
+      width: 100%;
+      min-height: calc(100svh - 46px);
+      height: calc(100svh - 46px);
+      max-height: 1040px;
+      background:
+        radial-gradient(ellipse 80% 60% at 62% 38%, rgba(11, 31, 53, 0.95) 0%, #050914 75%);
+      overflow: hidden;
+      isolation: isolate;
+    }
+
+    /* Live MapLibre GL 3D Canvas Host */
+    #map-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      opacity: 0;
+      transition: opacity 700ms var(--ease-out);
+    }
+
+    #hero-map.is-ready #map-canvas {
+      opacity: 1;
+    }
+
+    /* MapLibre Attribution & Cooperative Gesture Styling */
+    .maplibregl-ctrl-bottom-right {
+      right: 14px !important;
+      bottom: 10px !important;
+      z-index: 22 !important;
+    }
+
+    .maplibregl-ctrl-attrib {
+      background: rgba(5, 9, 20, 0.68) !important;
+      color: var(--text-secondary) !important;
+      font-size: 11px !important;
+      border-radius: 6px !important;
+      border: 1px solid rgba(148, 163, 184, 0.16) !important;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 2px 8px !important;
+    }
+
+    .maplibregl-ctrl-attrib a {
+      color: #e2e8f0 !important;
+    }
+
+    .maplibregl-ctrl-attrib-button {
+      background-color: rgba(148, 163, 184, 0.25) !important;
+    }
+
+    .maplibregl-cooperative-gesture-screen {
+      background: rgba(5, 9, 20, 0.54) !important;
+      color: var(--text-white) !important;
+      font-family: var(--font-sans) !important;
+      font-size: 0.95rem !important;
+      letter-spacing: 0.01em;
+    }
+
+    /* Atmospheric Overlays — ALWAYS strictly behind hero copy (z-index: 4) */
+    .atmosphere-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .horizon-bloom {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 68% 34% at 62% 14%, rgba(34, 211, 238, 0.16) 0%, rgba(45, 212, 191, 0.06) 42%, rgba(5, 9, 20, 0) 76%),
+        radial-gradient(ellipse 52% 45% at 58% 52%, rgba(34, 211, 238, 0.08) 0%, rgba(5, 9, 20, 0) 70%);
+      mix-blend-mode: screen;
+    }
+
+    .vignette-scrim {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 86% 80% at 60% 50%, rgba(5, 9, 20, 0) 46%, rgba(5, 9, 20, 0.52) 84%, rgba(5, 9, 20, 0.84) 100%),
+        linear-gradient(90deg, rgba(5, 9, 20, 0.88) 0%, rgba(5, 9, 20, 0.68) 26%, rgba(5, 9, 20, 0.26) 46%, rgba(5, 9, 20, 0) 64%),
+        linear-gradient(180deg, rgba(5, 9, 20, 0.45) 0%, rgba(5, 9, 20, 0) 18%, rgba(5, 9, 20, 0) 80%, rgba(5, 9, 20, 0.68) 100%);
+    }
+
+    #ambient-particles {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.72;
+    }
+
+    /* Loading Transition Veil — sits above map canvas, below topbar */
+    .loading-veil {
+      position: absolute;
+      inset: 0;
+      z-index: 32;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 24px;
+      background:
+        radial-gradient(ellipse 65% 55% at 55% 48%, rgba(11, 31, 53, 0.96) 0%, #050914 78%);
+      transition: opacity 680ms var(--ease-out), visibility 680ms var(--ease-out);
+    }
+
+    .loading-veil.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loading-track {
+      position: relative;
+      width: min(280px, 72vw);
+      height: 2px;
+      background: rgba(148, 163, 184, 0.18);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .loading-shimmer {
+      position: absolute;
+      top: 0;
+      left: -40%;
+      width: 45%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent 0%, var(--cyan) 50%, var(--teal) 80%, transparent 100%);
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.75);
+      animation: loadingSweep 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+
+    .loading-label {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      color: var(--cyan);
+      text-align: center;
+    }
+
+    @keyframes loadingSweep {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(340%); }
+    }
+
+    /* Hero Text Overlay (Left Side) — HIGHEST content layer so gradients/fallback NEVER dim it */
+    .hero-copy {
+      position: absolute;
+      top: clamp(86px, 13vh, 136px);
+      left: clamp(20px, 4vw, 52px);
+      z-index: 28;
+      width: min(440px, calc(100% - 40px));
+      pointer-events: none;
+    }
+
+    .hero-copy-inner {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 15px;
+    }
+
+    .network-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: #5EEAD4;
+      margin: 0;
+    }
+
+    .network-status.is-offline {
+      color: var(--text-secondary);
+    }
+
+    .status-indicator-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.9);
+      flex-shrink: 0;
+      animation: subtlePulse 2.8s ease-in-out infinite;
+    }
+
+    .network-status.is-offline .status-indicator-dot {
+      background: var(--text-muted);
+      box-shadow: none;
+      animation: none;
+    }
+
+    @keyframes subtlePulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.86); }
+    }
+
+    .hero-kicker {
+      margin: 0;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      color: #38BDF8;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-size: clamp(2.25rem, 4.1vw, 3.65rem);
+      font-weight: 700;
+      line-height: 1.07;
+      letter-spacing: -0.025em;
+      color: #FFFFFF;
+      text-wrap: balance;
+      text-shadow: 0 4px 24px rgba(5, 9, 20, 0.92);
+    }
+
+    .hero-title .accent {
+      color: #67E8F9;
+    }
+
+    .hero-subtitle {
+      margin: 0;
+      max-width: 38ch;
+      font-size: clamp(0.98rem, 1.15vw, 1.1rem);
+      line-height: 1.6;
+      color: #E2E8F0;
+      text-shadow: 0 2px 16px rgba(5, 9, 20, 0.9);
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-top: 6px;
+    }
+
+    .btn-primary,
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 11px 22px;
+      border-radius: var(--radius-sm);
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: transform 180ms var(--ease-out), background 180ms var(--ease-out), border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--cyan) 0%, var(--teal) 100%);
+      color: #04101d;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 10px 28px rgba(34, 211, 238, 0.28);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 34px rgba(34, 211, 238, 0.42);
+    }
+
+    .btn-secondary {
+      background: rgba(8, 20, 38, 0.82);
+      color: #FFFFFF;
+      border: 1px solid rgba(34, 211, 238, 0.34);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(11, 31, 53, 0.95);
+      border-color: var(--glass-border-strong);
+      transform: translateY(-1px);
+    }
+
+    .hero-hint {
+      margin: 4px 0 0;
+      font-size: 0.8rem;
+      color: #CBD5E1;
+      letter-spacing: 0.01em;
+      text-shadow: 0 1px 10px rgba(5, 9, 20, 0.85);
+    }
+
+    /* Floating Glass Data Controls Panel */
+    .control-dock {
+      position: absolute;
+      left: clamp(20px, 4vw, 52px);
+      bottom: 24px;
+      z-index: 29;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      max-width: calc(100% - 40px);
+      padding: 10px 12px;
+      border-radius: var(--radius-lg);
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow-elev);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    .dock-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .dock-divider {
+      width: 1px;
+      height: 24px;
+      background: rgba(148, 163, 184, 0.22);
+      flex-shrink: 0;
+    }
+
+    .metric-toggle {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px;
+      border-radius: 10px;
+      background: rgba(5, 9, 20, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+
+    .metric-btn {
+      min-height: 36px;
+      padding: 6px 14px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 180ms var(--ease-out), color 180ms var(--ease-out);
+    }
+
+    .metric-btn:hover {
+      color: var(--text-white);
+    }
+
+    .metric-btn[aria-pressed="true"] {
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.24), rgba(45, 212, 191, 0.22));
+      color: var(--text-white);
+      box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.48);
+    }
+
+    .borough-btn {
+      min-height: 38px;
+      padding: 7px 13px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(11, 31, 53, 0.64);
+      color: #E2E8F0;
+      font-size: 0.82rem;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 180ms var(--ease-out), border-color 180ms var(--ease-out), color 180ms var(--ease-out), transform 180ms var(--ease-out);
+    }
+
+    .borough-btn:hover {
+      background: rgba(16, 46, 76, 0.88);
+      border-color: rgba(34, 211, 238, 0.42);
+      color: var(--text-white);
+    }
+
+    .borough-btn[aria-pressed="true"] {
+      background: rgba(34, 211, 238, 0.2);
+      border-color: var(--cyan);
+      color: var(--text-white);
+      box-shadow: 0 0 16px rgba(34, 211, 238, 0.2);
+    }
+
+    .reset-view-btn {
+      min-height: 38px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(45, 212, 191, 0.42);
+      background: rgba(45, 212, 191, 0.14);
+      color: #5EEAD4;
+      font-size: 0.8rem;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 180ms var(--ease-out), color 180ms var(--ease-out);
+    }
+
+    .reset-view-btn:hover {
+      background: rgba(45, 212, 191, 0.25);
+      color: var(--text-white);
+    }
+
+    .reset-view-btn[hidden] {
+      display: none;
+    }
+
+    /* Compact Interactive Borough Information Card (Glassmorphism) */
+    .borough-card {
+      position: absolute;
+      top: clamp(86px, 12vh, 124px);
+      right: clamp(20px, 3.5vw, 44px);
+      z-index: 27;
+      width: min(286px, calc(100% - 32px));
+      padding: 16px 18px;
+      border-radius: var(--radius-lg);
+      background: var(--glass-bg-strong);
+      border: 1px solid var(--glass-border-strong);
+      box-shadow: var(--shadow-elev), 0 0 28px rgba(34, 211, 238, 0.12);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      opacity: 0;
+      transform: translateY(8px) scale(0.985);
+      pointer-events: none;
+      transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
+    }
+
+    .borough-card.is-visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .borough-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .borough-card-label {
+      margin: 0 0 2px;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      letter-spacing: 0.14em;
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+
+    .borough-card-name {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--text-white);
+    }
+
+    .borough-card-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: rgba(11, 31, 53, 0.68);
+      color: var(--text-secondary);
+      font-size: 1.1rem;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+    }
+
+    .borough-card-close:hover {
+      color: var(--text-white);
+      border-color: var(--cyan);
+    }
+
+    .borough-metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    .metric-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .metric-cell-label {
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+    }
+
+    .metric-cell-value {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 1.16rem;
+      font-weight: 700;
+      color: var(--text-white);
+    }
+
+    .metric-cell-value.is-accent {
+      color: var(--cyan);
+    }
+
+    .progress-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .progress-meta {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+
+    .progress-pct {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      color: #5EEAD4;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.18);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--cyan) 0%, var(--teal) 100%);
+      transition: width 320ms var(--ease-out);
+    }
+
+    .borough-card-footer {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-action-link {
+      background: none;
+      border: 0;
+      padding: 4px 0;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--cyan);
+      cursor: pointer;
+      transition: color 160ms var(--ease-out);
+    }
+
+    .card-action-link:hover {
+      color: var(--text-white);
+    }
+
+    /* Graceful Dark Fallback Panel — sits BEHIND hero-copy (z-index: 12), compact card on right */
+    .fallback-panel {
+      position: absolute;
+      inset: 0;
+      z-index: 12;
+      display: none;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 84px clamp(20px, 4vw, 52px) 96px;
+      background:
+        radial-gradient(ellipse 65% 58% at 72% 45%, rgba(11, 31, 53, 0.92) 0%, #050914 78%);
+    }
+
+    #hero-map.is-fallback .fallback-panel {
+      display: flex;
+    }
+
+    #hero-map.is-fallback #map-canvas,
+    #hero-map.is-fallback .atmosphere-layer,
+    #hero-map.is-fallback .borough-card {
+      display: none;
+    }
+
+    .fallback-card {
+      width: min(440px, 46vw);
+      min-width: 300px;
+      padding: 20px 22px;
+      border-radius: var(--radius-lg);
+      background: rgba(8, 20, 38, 0.9);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow-elev);
+    }
+
+    .fallback-note {
+      margin: 0 0 14px;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    .fallback-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .fallback-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .fallback-row-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.84rem;
+    }
+
+    .fallback-borough {
+      font-weight: 600;
+      color: var(--text-white);
+    }
+
+    .fallback-nums {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      text-align: right;
+    }
+
+    .fallback-bar-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.16);
+      overflow: hidden;
+    }
+
+    .fallback-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--cyan), var(--teal));
+      transition: width 320ms var(--ease-out);
+    }
+
+    .fallback-actions {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(148, 163, 184, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .fallback-retry-btn {
+      min-height: 36px;
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(34, 211, 238, 0.36);
+      background: rgba(34, 211, 238, 0.12);
+      color: var(--cyan);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .fallback-retry-btn:hover {
+      background: rgba(34, 211, 238, 0.22);
+      color: var(--text-white);
+    }
+
+    .fallback-external-note {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    /* Caption & Attribution Footer Strip */
+    .map-caption-bar {
+      width: 100%;
+      min-height: 46px;
+      padding: 11px clamp(20px, 4vw, 52px);
+      background: var(--bg-navy);
+      border-top: 1px solid rgba(34, 211, 238, 0.16);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 24px;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: var(--text-secondary);
+    }
+
+    .map-caption-text {
+      margin: 0;
+    }
+
+    .map-attribution-text {
+      margin: 0;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .map-attribution-text a {
+      color: var(--text-secondary);
+      text-decoration: underline;
+      text-decoration-color: rgba(148, 163, 184, 0.35);
+      text-underline-offset: 2px;
+    }
+
+    .map-attribution-text a:hover {
+      color: var(--cyan);
+    }
+
+    /* Responsive Breakpoints (1366, 1024, 768, 390, 360) */
+    @media (max-width: 1100px) {
+      .hero-copy {
+        top: 84px;
+        width: min(390px, calc(100% - 40px));
+      }
+
+      .borough-card {
+        top: 84px;
+        width: 272px;
+      }
+
+      .fallback-card {
+        width: min(400px, 46vw);
+        min-width: 270px;
+      }
+
+      .control-dock {
+        max-width: calc(100% - 32px);
+        left: 16px;
+        bottom: 20px;
+      }
+    }
+
+    @media (max-width: 820px) {
+      .topbar-nav {
+        display: none;
+      }
+
+      #hero-map {
+        min-height: 760px;
+        height: auto;
+        max-height: none;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 76px 16px 20px;
+        gap: 18px;
+      }
+
+      .hero-copy {
+        position: relative;
+        top: auto;
+        left: auto;
+        width: 100%;
+        max-width: 520px;
+      }
+
+      .hero-title {
+        font-size: clamp(1.95rem, 7vw, 2.65rem);
+      }
+
+      .hero-subtitle {
+        font-size: 0.95rem;
+      }
+
+      .hero-hint {
+        display: none;
+      }
+
+      .mobile-spacer {
+        min-height: 220px;
+        flex: 1;
+        pointer-events: none;
+      }
+
+      .borough-card {
+        position: relative;
+        top: auto;
+        right: auto;
+        width: 100%;
+        max-width: 100%;
+        margin-top: auto;
+        display: none;
+      }
+
+      .borough-card.is-visible {
+        display: block;
+      }
+
+      .control-dock {
+        position: relative;
+        left: auto;
+        bottom: auto;
+        width: 100%;
+        max-width: 100%;
+        padding: 10px;
+        gap: 10px;
+      }
+
+      .dock-divider {
+        display: none;
+      }
+
+      .dock-group {
+        width: 100%;
+      }
+
+      .metric-toggle {
+        width: 100%;
+      }
+
+      .metric-btn {
+        flex: 1;
+        min-height: 44px;
+      }
+
+      .borough-btn,
+      .reset-view-btn {
+        min-height: 44px;
+        padding: 8px 12px;
+        font-size: 0.82rem;
+      }
+
+      .fallback-panel {
+        position: relative;
+        inset: auto;
+        padding: 0;
+        background: transparent;
+      }
+
+      .fallback-card {
+        width: 100%;
+        min-width: 0;
+      }
+
+      .maplibregl-ctrl-bottom-right {
+        top: 68px !important;
+        bottom: auto !important;
+        right: 12px !important;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .topbar {
+        height: 58px;
+        padding: 0 14px;
+      }
+
+      .topbar-brand {
+        font-size: 0.9rem;
+      }
+
+      .topbar-cta {
+        height: 36px;
+        padding: 0 12px;
+        font-size: 0.78rem;
+      }
+
+      #hero-map {
+        padding: 70px 14px 16px;
+        min-height: 740px;
+      }
+
+      .hero-actions {
+        width: 100%;
+      }
+
+      .btn-primary,
+      .btn-secondary {
+        flex: 1 1 auto;
+        padding: 10px 14px;
+        font-size: 0.86rem;
+      }
+
+      .borough-card {
+        padding: 15px 16px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+      }
+
+      .status-indicator-dot {
+        animation: none !important;
+      }
+    }
+  </style>
 </head>
 <body>
-  <div class="ambient-backdrop" aria-hidden="true">
-    <div class="ambient-orb orb-1"></div>
-    <div class="ambient-orb orb-2"></div>
-    <div class="ambient-grid"></div>
-  </div>
+  <header class="topbar">
+    <a class="topbar-brand" href="#hero-map" aria-label="City311 Connect home">
+      <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="29" height="29" rx="8" fill="rgba(34,211,238,0.14)" stroke="rgba(34,211,238,0.58)" stroke-width="1.3"/>
+        <path d="M9 21.5L16 9.5L23 19.5Z" fill="none" stroke="#22D3EE" stroke-width="1.4" stroke-linejoin="round"/>
+        <circle cx="9" cy="21.5" r="2.2" fill="#22D3EE"/>
+        <circle cx="16" cy="9.5" r="2.2" fill="#FFFFFF"/>
+        <circle cx="23" cy="19.5" r="2.2" fill="#2DD4BF"/>
+      </svg>
+      <span>City311 Connect</span>
+    </a>
 
-  <header class="site-nav" id="site-nav">
-    <div class="nav-inner">
-      <a class="brand" href="#hero" aria-label="City311 Connect Home">
-        <svg class="brand-mark" viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
-          <rect x="2" y="2" width="32" height="32" rx="9" fill="rgba(34,211,238,0.1)" stroke="rgba(56,189,248,0.45)" stroke-width="1.4"/>
-          <circle cx="11" cy="24" r="2.6" fill="#22d3ee"/>
-          <circle cx="18" cy="12" r="2.6" fill="#f59e0b"/>
-          <circle cx="25" cy="21" r="2.6" fill="#34d399"/>
-          <path d="M11 24 L18 12 L25 21 Z" fill="none" stroke="rgba(125,211,252,0.7)" stroke-width="1.4" stroke-linejoin="round"/>
-        </svg>
-        <span class="brand-text">
-          <strong>City311 Connect</strong>
-          <small>NYC Operations</small>
-        </span>
-      </a>
+    <nav class="topbar-nav" aria-label="Primary navigation">
+      <a class="topbar-link" href="#hero-map">City Map</a>
+      <a class="topbar-link" href="login.html#resident">Report Issue</a>
+      <a class="topbar-link" href="dashboard.html">Operations Board</a>
+    </nav>
 
-      <nav class="nav-links" id="nav-links" aria-label="Primary navigation">
-        <a href="#hero">Home</a>
-        <a href="#about">About</a>
-        <a href="#capabilities">Capabilities</a>
-        <a href="#how-it-works">How It Works</a>
-        <a class="nav-resident mobile-only-cta" href="login.html#resident">Report an issue</a>
-        <a class="nav-portal mobile-only-cta" href="login.html">Authority Portal Login</a>
-      </nav>
-
-      <div class="nav-actions">
-        <a class="nav-resident" href="login.html#resident">Report an issue</a>
-        <a class="nav-portal" href="login.html">Authority Portal Login</a>
-        <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Toggle navigation menu">
-          <span></span>
-          <span></span>
-        </button>
-      </div>
-    </div>
+    <a class="topbar-cta" href="login.html">Authority Portal</a>
   </header>
 
-  <main>
-    <section class="hero" id="hero">
-      <div class="hero-shell">
-        <div class="hero-copy">
-          <p class="eyebrow">
-            <span class="pulse-dot" aria-hidden="true"></span>
-            SMART CITY INTELLIGENCE PLATFORM
-          </p>
+  <main class="page-main">
+    <section
+      id="hero-map"
+      role="region"
+      aria-label="Interactive 3D digital city map of New York City boroughs"
+    >
+      <!-- Live MapLibre GL 3D Canvas -->
+      <div id="map-canvas" tabindex="0" aria-label="3D New York City map canvas. Use arrow keys or drag to pan, scroll with Ctrl or two fingers to zoom."></div>
 
-          <h1 class="hero-title" id="hero-title" aria-label="The city, responding smarter.">
-            <span class="word" style="--w:0">The</span>
-            <span class="word" style="--w:1">city,</span>
-            <span class="word" style="--w:2">responding</span>
-            <span class="word accent" style="--w:3">smarter.</span>
+      <!-- Subtle Atmospheric Lighting & Particle Overlay (z-index: 4, behind hero copy) -->
+      <div class="atmosphere-layer" aria-hidden="true">
+        <div class="horizon-bloom"></div>
+        <div class="vignette-scrim"></div>
+        <canvas id="ambient-particles"></canvas>
+      </div>
+
+      <!-- Loading Transition Veil -->
+      <div class="loading-veil" id="loading-veil" role="status" aria-live="polite">
+        <div class="loading-track" aria-hidden="true">
+          <div class="loading-shimmer"></div>
+        </div>
+        <div class="loading-label">INITIALIZING CITY NETWORK...</div>
+      </div>
+
+      <!-- Left-Aligned Hero Content Overlay (z-index: 28, always bright & unobstructed) -->
+      <div class="hero-copy">
+        <div class="hero-copy-inner">
+          <p class="network-status" id="network-status">
+            <span class="status-indicator-dot" aria-hidden="true"></span>
+            <span id="network-status-text">SMART CITY NETWORK · CONNECTED</span>
+          </p>
+          <p class="hero-kicker">CITY311 CONNECT</p>
+          <h1 class="hero-title">
+            The city, <span class="accent">responding smarter.</span>
           </h1>
-
           <p class="hero-subtitle">
-            Transforming urban service requests into actionable intelligence. Helping city authorities identify priorities, understand patterns and make smarter operational decisions.
+            A smarter way to report, monitor and resolve civic issues.
           </p>
-
-          <div class="hero-ctas">
-            <a class="btn-resident" href="login.html#resident">
-              <span>REPORT AN ISSUE</span>
-            </a>
-            <a class="btn-primary" href="login.html">
-              <span>AUTHORITY PORTAL LOGIN</span>
-              <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </a>
-            <a class="btn-secondary" href="#about">EXPLORE PLATFORM</a>
-          </div>
-
-          <div class="hero-micro-note">
-            <span>Sample window: Aug 4, 12, 21 &amp; 30, 2026</span>
-            <span aria-hidden="true">·</span>
-            <span>8,000 NYC 311 records</span>
-          </div>
-        </div>
-
-        <div class="hero-stage" id="hero-stage">
-          <div class="map-aura" aria-hidden="true"></div>
-
-          <svg class="nyc-shared-defs" width="0" height="0" aria-hidden="true">
-            <defs>
-              <radialGradient id="radarGlow" cx="50%" cy="46%" r="52%">
-                <stop offset="0%" stop-color="rgba(34,211,238,0.22)"/>
-                <stop offset="55%" stop-color="rgba(37,99,235,0.08)"/>
-                <stop offset="100%" stop-color="rgba(4,8,18,0)"/>
-              </radialGradient>
-              <linearGradient id="landFill" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="rgba(18,38,72,0.88)"/>
-                <stop offset="100%" stop-color="rgba(9,19,38,0.92)"/>
-              </linearGradient>
-              <radialGradient id="satOceanGrad" cx="48%" cy="46%" r="62%">
-                <stop offset="0%" stop-color="#071a33"/>
-                <stop offset="55%" stop-color="#041024"/>
-                <stop offset="100%" stop-color="#020814"/>
-              </radialGradient>
-              <linearGradient id="satLandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#17385f"/>
-                <stop offset="52%" stop-color="#112b4b"/>
-                <stop offset="100%" stop-color="#0c1f38"/>
-              </linearGradient>
-              <linearGradient id="satLandActiveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#1f4f82"/>
-                <stop offset="55%" stop-color="#173e68"/>
-                <stop offset="100%" stop-color="#102b4b"/>
-              </linearGradient>
-              <linearGradient id="linkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.85"/>
-                <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.35"/>
-              </linearGradient>
-              <pattern id="streetGrid" width="24" height="24" patternUnits="userSpaceOnUse">
-                <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(56,189,248,0.09)" stroke-width="0.7"/>
-              </pattern>
-              <pattern id="satUrbanBlocks" width="14" height="14" patternUnits="userSpaceOnUse">
-                <rect width="14" height="14" fill="none" stroke="rgba(125,211,252,0.08)" stroke-width="0.55"/>
-                <rect x="2" y="2" width="4" height="4" fill="rgba(56,189,248,0.07)"/>
-                <rect x="8" y="3" width="3" height="3" fill="rgba(186,230,253,0.05)"/>
-                <rect x="3" y="8" width="4" height="3" fill="rgba(56,189,248,0.06)"/>
-                <rect x="9" y="9" width="3" height="3" fill="rgba(245,158,11,0.045)"/>
-              </pattern>
-              <filter id="glowSoft" x="-40%" y="-40%" width="180%" height="180%">
-                <feGaussianBlur stdDeviation="3.2" result="blur"/>
-                <feMerge>
-                  <feMergeNode in="blur"/>
-                  <feMergeNode in="SourceGraphic"/>
-                </feMerge>
-              </filter>
-              <path id="path-bronx" d="M 315 58 L 352 44 L 410 38 L 465 56 L 492 98 L 478 134 L 444 152 L 395 162 L 348 160 L 325 142 L 308 102 Z"/>
-              <path id="path-manhattan" d="M 255 150 L 296 76 L 312 82 L 318 140 L 296 196 L 274 265 L 254 316 L 234 328 L 214 314 L 222 268 L 242 204 Z"/>
-              <path id="path-queens" d="M 316 184 L 382 172 L 456 170 L 538 190 L 575 232 L 568 292 L 535 338 L 478 358 L 418 354 L 380 330 L 346 286 L 314 252 L 306 218 Z"/>
-              <path id="path-brooklyn" d="M 268 310 L 314 266 L 368 298 L 396 346 L 412 396 L 378 448 L 316 462 L 266 446 L 236 410 L 240 362 Z"/>
-              <path id="path-staten-island" d="M 76 418 L 122 392 L 172 398 L 194 426 L 182 470 L 138 516 L 92 532 L 62 508 L 62 458 Z"/>
-            </defs>
-          </svg>
-
-          <div class="map-frame has-3d-map is-satellite" id="map-frame">
-            <div class="map-topbar">
-              <div class="map-badge">
-                <span class="status-led" aria-hidden="true"></span>
-                <span id="map-mode-label">NYC DIGITAL TWIN · 3D SATELLITE</span>
-              </div>
-              <div class="map-controls" id="map-controls">
-                <div class="map-toggle-group" role="group" aria-label="Pillar metric">
-                  <button type="button" class="map-toggle-btn is-active" id="metric-unresolved" aria-pressed="true">Unresolved</button>
-                  <button type="button" class="map-toggle-btn" id="metric-total" aria-pressed="false">Requests</button>
-                </div>
-                <button type="button" class="map-toggle-btn is-active" id="view-satellite" aria-pressed="true">Satellite</button>
-              </div>
-            </div>
-
-            <div class="map3d-wrap" id="map3d-wrap">
-              <div class="map3d-perspective" id="map3d-perspective">
-                <div class="map3d-scene" id="map3d-scene" role="img" aria-label="Floating 3D satellite map of New York City boroughs showing NYC 311 sample requests and unresolved totals by borough.">
-                  <div class="map3d-shadow" aria-hidden="true"></div>
-                  <div class="map3d-float" id="map3d-float">
-                    <div class="map3d-stage" id="map3d-stage">
-                      <!-- Stacked 3D extrusion slabs (0, 6, 12, 18px) reusing shared SVG path definitions -->
-                      <div class="map3d-layer map3d-layer--z0" aria-hidden="true">
-                        <svg viewBox="0 0 640 560" class="map3d-layer-svg">
-                          <use href="#path-bronx"/>
-                          <use href="#path-manhattan"/>
-                          <use href="#path-queens"/>
-                          <use href="#path-brooklyn"/>
-                          <use href="#path-staten-island"/>
-                        </svg>
-                      </div>
-                      <div class="map3d-layer map3d-layer--z1" aria-hidden="true">
-                        <svg viewBox="0 0 640 560" class="map3d-layer-svg">
-                          <use href="#path-bronx"/>
-                          <use href="#path-manhattan"/>
-                          <use href="#path-queens"/>
-                          <use href="#path-brooklyn"/>
-                          <use href="#path-staten-island"/>
-                        </svg>
-                      </div>
-                      <div class="map3d-layer map3d-layer--z2" aria-hidden="true">
-                        <svg viewBox="0 0 640 560" class="map3d-layer-svg">
-                          <use href="#path-bronx"/>
-                          <use href="#path-manhattan"/>
-                          <use href="#path-queens"/>
-                          <use href="#path-brooklyn"/>
-                          <use href="#path-staten-island"/>
-                        </svg>
-                      </div>
-                      <div class="map3d-layer map3d-layer--z3" aria-hidden="true">
-                        <svg viewBox="0 0 640 560" class="map3d-layer-svg">
-                          <use href="#path-bronx"/>
-                          <use href="#path-manhattan"/>
-                          <use href="#path-queens"/>
-                          <use href="#path-brooklyn"/>
-                          <use href="#path-staten-island"/>
-                        </svg>
-                      </div>
-
-                      <!-- Top 3D surface layer at Z = 24px: satellite water/terrain, interactive borough lifts, signal overlay, and billboarded pillars -->
-                      <div class="map3d-layer map3d-layer--top" id="map3d-top-layer">
-                        <svg class="map3d-layer-svg map3d-base-svg" viewBox="0 0 640 560" aria-hidden="true">
-                          <rect class="sat-ocean-rect" x="0" y="0" width="640" height="560" rx="18" fill="url(#satOceanGrad)"/>
-                          <rect x="0" y="0" width="640" height="560" rx="18" fill="url(#radarGlow)"/>
-                          <rect x="0" y="0" width="640" height="560" rx="18" fill="url(#streetGrid)"/>
-                          <g class="sat-bathymetry" fill="none" stroke="rgba(56,189,248,0.12)" stroke-width="0.9">
-                            <path d="M 38 355 Q 155 340 240 290 T 308 150"/>
-                            <path d="M 192 492 Q 250 455 245 352 T 318 176"/>
-                            <path d="M 412 465 Q 505 425 572 340"/>
-                          </g>
-                          <g class="topo-rings" fill="none" stroke="rgba(56,189,248,0.12)" stroke-dasharray="4 6">
-                            <circle cx="320" cy="276" r="115"/>
-                            <circle cx="320" cy="276" r="190"/>
-                            <circle cx="320" cy="276" r="265"/>
-                          </g>
-                          <g class="sat-bridges" fill="none" stroke="rgba(125,211,252,0.34)" stroke-width="1.3" stroke-linecap="round">
-                            <path d="M 254 302 L 278 318"/>
-                            <path d="M 272 262 L 318 242"/>
-                            <path d="M 294 140 L 316 120"/>
-                            <path d="M 358 158 L 352 182"/>
-                            <path d="M 188 432 L 244 410"/>
-                          </g>
-                        </svg>
-
-                        <div class="borough-lift" data-borough="BRONX">
-                          <svg class="map3d-layer-svg" viewBox="0 0 640 560">
-                            <use class="borough-top-fill" href="#path-bronx"/>
-                            <use class="borough-sat-tex" href="#path-bronx"/>
-                            <ellipse class="sat-greenbelt" cx="426" cy="96" rx="22" ry="15"/>
-                            <path class="borough-streets-line" d="M 332 94 L 468 108 M 368 56 L 396 150"/>
-                            <use class="borough-top-outline" href="#path-bronx"/>
-                            <g class="borough-hit" data-borough="BRONX" tabindex="0" role="button" aria-label="Bronx: 1,651 requests, 24 unresolved (1.5% unresolved)">
-                              <use class="borough-hit-use" href="#path-bronx"/>
-                            </g>
-                          </svg>
-                        </div>
-
-                        <div class="borough-lift" data-borough="MANHATTAN">
-                          <svg class="map3d-layer-svg" viewBox="0 0 640 560">
-                            <use class="borough-top-fill" href="#path-manhattan"/>
-                            <use class="borough-sat-tex" href="#path-manhattan"/>
-                            <path class="sat-greenbelt-path" d="M 272 162 L 284 166 L 272 204 L 260 200 Z"/>
-                            <path class="borough-streets-line" d="M 244 298 L 288 122 M 228 286 L 272 262 M 244 236 L 294 214"/>
-                            <use class="borough-top-outline" href="#path-manhattan"/>
-                            <g class="borough-hit" data-borough="MANHATTAN" tabindex="0" role="button" aria-label="Manhattan: 1,460 requests, 40 unresolved (2.7% unresolved)">
-                              <use class="borough-hit-use" href="#path-manhattan"/>
-                            </g>
-                          </svg>
-                        </div>
-
-                        <div class="borough-lift" data-borough="QUEENS">
-                          <svg class="map3d-layer-svg" viewBox="0 0 640 560">
-                            <use class="borough-top-fill" href="#path-queens"/>
-                            <use class="borough-sat-tex" href="#path-queens"/>
-                            <ellipse class="sat-greenbelt" cx="464" cy="242" rx="24" ry="14"/>
-                            <path class="borough-streets-line" d="M 328 214 L 548 228 M 356 266 L 542 292 M 412 180 L 444 344"/>
-                            <use class="borough-top-outline" href="#path-queens"/>
-                            <g class="borough-hit" data-borough="QUEENS" tabindex="0" role="button" aria-label="Queens: 2,129 requests, 115 unresolved (5.4% unresolved)">
-                              <use class="borough-hit-use" href="#path-queens"/>
-                            </g>
-                          </svg>
-                        </div>
-
-                        <div class="borough-lift" data-borough="BROOKLYN">
-                          <svg class="map3d-layer-svg" viewBox="0 0 640 560">
-                            <use class="borough-top-fill" href="#path-brooklyn"/>
-                            <use class="borough-sat-tex" href="#path-brooklyn"/>
-                            <ellipse class="sat-greenbelt" cx="326" cy="364" rx="18" ry="14"/>
-                            <path class="borough-streets-line" d="M 254 348 L 386 356 M 248 398 L 394 406 M 306 284 L 336 448"/>
-                            <use class="borough-top-outline" href="#path-brooklyn"/>
-                            <g class="borough-hit" data-borough="BROOKLYN" tabindex="0" role="button" aria-label="Brooklyn: 2,485 requests, 101 unresolved (4.1% unresolved)">
-                              <use class="borough-hit-use" href="#path-brooklyn"/>
-                            </g>
-                          </svg>
-                        </div>
-
-                        <div class="borough-lift" data-borough="STATEN ISLAND">
-                          <svg class="map3d-layer-svg" viewBox="0 0 640 560">
-                            <use class="borough-top-fill" href="#path-staten-island"/>
-                            <use class="borough-sat-tex" href="#path-staten-island"/>
-                            <ellipse class="sat-greenbelt" cx="128" cy="456" rx="22" ry="18"/>
-                            <path class="borough-streets-line" d="M 80 448 L 178 438 M 118 402 L 138 512"/>
-                            <use class="borough-top-outline" href="#path-staten-island"/>
-                            <g class="borough-hit" data-borough="STATEN ISLAND" tabindex="0" role="button" aria-label="Staten Island: 271 requests, 16 unresolved (5.9% unresolved)">
-                              <use class="borough-hit-use" href="#path-staten-island"/>
-                            </g>
-                          </svg>
-                        </div>
-
-                        <svg class="map3d-layer-svg map3d-signals-svg" viewBox="0 0 640 560" aria-hidden="true">
-                          <g class="map-connections" id="map3d-connections"></g>
-                          <g class="map-particles" id="map3d-particles"></g>
-                          <g class="map-markers" id="map3d-markers"></g>
-                        </svg>
-
-                        <div class="map3d-pillars" id="map3d-pillars"></div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="map-tooltip map3d-tooltip" id="map3d-tooltip" role="status" aria-live="polite" hidden>
-                <div class="tooltip-status" id="tooltip3d-status"></div>
-                <div class="tooltip-title" id="tooltip3d-title"></div>
-                <div class="tooltip-meta" id="tooltip3d-meta"></div>
-                <div class="tooltip-submeta" id="tooltip3d-submeta"></div>
-              </div>
-            </div>
-
-            <!-- Flat fallback viewport shown when 3D transforms are unsupported or CSV load fails -->
-            <div class="map-viewport" id="map-viewport">
-              <div class="scan-sweep" aria-hidden="true"></div>
-              <svg class="nyc-svg" id="nyc-svg" viewBox="0 0 640 560" role="img" aria-label="Stylized animated digital map of New York City boroughs showing simulated service request markers and connections">
-                <rect x="0" y="0" width="640" height="560" fill="url(#radarGlow)"/>
-                <rect x="0" y="0" width="640" height="560" fill="url(#streetGrid)"/>
-
-                <g class="topo-rings" fill="none" stroke="rgba(56,189,248,0.1)" stroke-dasharray="4 6">
-                  <circle cx="320" cy="276" r="115"/>
-                  <circle cx="320" cy="276" r="190"/>
-                  <circle cx="320" cy="276" r="265"/>
-                </g>
-
-                <g class="boroughs">
-                  <use class="borough-shape" data-borough="BRONX" href="#path-bronx"/>
-                  <use class="borough-shape" data-borough="MANHATTAN" href="#path-manhattan"/>
-                  <use class="borough-shape" data-borough="QUEENS" href="#path-queens"/>
-                  <use class="borough-shape" data-borough="BROOKLYN" href="#path-brooklyn"/>
-                  <use class="borough-shape" data-borough="STATEN ISLAND" href="#path-staten-island"/>
-                </g>
-
-                <g class="borough-streets" fill="none" stroke="rgba(125,211,252,0.14)" stroke-width="0.9">
-                  <path d="M 244 298 L 288 122 M 228 286 L 272 262 M 244 236 L 294 214"/>
-                  <path d="M 332 94 L 468 108 M 368 56 L 396 150"/>
-                  <path d="M 328 214 L 548 228 M 356 266 L 542 292 M 412 180 L 444 344"/>
-                  <path d="M 254 348 L 386 356 M 248 398 L 394 406 M 306 284 L 336 448"/>
-                  <path d="M 80 448 L 178 438 M 118 402 L 138 512"/>
-                </g>
-
-                <g class="borough-labels">
-                  <text x="398" y="106">BRONX</text>
-                  <text x="208" y="182" text-anchor="end">MANHATTAN</text>
-                  <text x="458" y="256">QUEENS</text>
-                  <text x="322" y="384">BROOKLYN</text>
-                  <text x="126" y="472">STATEN ISLAND</text>
-                </g>
-
-                <g class="map-connections" id="map-connections"></g>
-                <g class="map-particles" id="map-particles"></g>
-                <g class="map-markers" id="map-markers"></g>
+          <div class="hero-actions">
+            <button type="button" class="btn-primary" id="btn-explore">
+              <span>Explore the City</span>
+              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+                <path d="M4.5 10h11m-4.5-4.5L15.5 10 11 14.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-
-              <div class="map-tooltip" id="map-tooltip" role="status" aria-live="polite" hidden>
-                <div class="tooltip-status" id="tooltip-status"></div>
-                <div class="tooltip-title" id="tooltip-title"></div>
-                <div class="tooltip-meta" id="tooltip-meta"></div>
-              </div>
-            </div>
-
-            <div class="map-bottombar">
-              <div class="map-legend" aria-label="Map legend">
-                <span><i class="dot dot-cyan"></i>General request / Pillar</span>
-                <span><i class="dot dot-amber"></i>Attention / Unresolved</span>
-                <span><i class="dot dot-green"></i>Resolved / Greenbelt</span>
-              </div>
-              <div class="activity-pulse" id="activity-pulse">Signal simulation active · Focus or hover borough</div>
-            </div>
-
-            <table class="sr-only" id="map-sr-table">
-              <caption>NYC 311 sample requests and unresolved totals by borough</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Borough</th>
-                  <th scope="col">Requests</th>
-                  <th scope="col">Unresolved</th>
-                  <th scope="col">% unresolved</th>
-                </tr>
-              </thead>
-              <tbody id="map-sr-tbody">
-                <tr><td>Brooklyn</td><td>2,485</td><td>101</td><td>4.1%</td></tr>
-                <tr><td>Queens</td><td>2,129</td><td>115</td><td>5.4%</td></tr>
-                <tr><td>Bronx</td><td>1,651</td><td>24</td><td>1.5%</td></tr>
-                <tr><td>Manhattan</td><td>1,460</td><td>40</td><td>2.7%</td></tr>
-                <tr><td>Staten Island</td><td>271</td><td>16</td><td>5.9%</td></tr>
-              </tbody>
-            </table>
+            </button>
+            <a class="btn-secondary" href="login.html">Authority Portal</a>
           </div>
-
-          <p class="map-honesty-caption" id="map-honesty-caption">
-            The sample extract has no coordinates, so pillars sit at borough centres and represent borough totals, not individual request locations.
-          </p>
-
-          <aside class="float-card card-requests" style="--float-delay:0s">
-            <span class="card-kicker">SERVICE REQUESTS</span>
-            <strong class="card-value" id="stat-total">8,000</strong>
-            <span class="card-note" id="stat-total-note">Sample dataset · 4 days</span>
-          </aside>
-
-          <aside class="float-card card-open" style="--float-delay:0.8s">
-            <span class="card-kicker">OPEN REQUESTS</span>
-            <strong class="card-value text-amber" id="stat-open">296</strong>
-            <span class="card-note" id="stat-open-note">3.7% unresolved · Sample as of Dec 4</span>
-          </aside>
-
-          <aside class="float-card card-resolved" style="--float-delay:1.5s">
-            <span class="card-kicker">RESOLVED REQUESTS</span>
-            <strong class="card-value text-green" id="stat-resolved">7,704</strong>
-            <span class="card-note" id="stat-resolved-note">96.3% closed · 3.7 h median</span>
-          </aside>
-
-          <aside class="float-card card-agency" style="--float-delay:2.1s">
-            <span class="card-kicker">AGENCY ACTIVITY</span>
-            <strong class="card-value text-cyan" id="stat-agencies">14 agencies</strong>
-            <span class="card-note" id="stat-agencies-note">NYPD 4,550 · HPD 935 · Top priority TLC</span>
-          </aside>
+          <p class="hero-hint">Select a borough below or hover any 3D pillar to inspect sample totals.</p>
         </div>
       </div>
 
-      <a class="scroll-indicator" href="#about" aria-label="Scroll down to explore platform">
-        <span>EXPLORE PLATFORM</span>
-        <span class="scroll-track"><i class="scroll-thumb"></i></span>
-      </a>
-    </section>
+      <!-- Responsive Spacer for Mobile Map Viewport Visibility -->
+      <div class="mobile-spacer" aria-hidden="true"></div>
 
-    <section class="section about-section" id="about">
-      <div class="wrap split-about">
-        <div class="about-copy reveal-on-scroll">
-          <p class="section-eyebrow">URBAN SIGNAL INTELLIGENCE</p>
-          <h2 class="section-heading">Cities generate signals. We turn them into insights.</h2>
-          <p class="section-lead">
-            Every municipal service log carries operational clues—unresolved queues, agencies slowed by specific problem categories, uneven cross-borough caseloads, and sudden early-morning spikes.
-          </p>
-          <p class="section-body">
-            City311 Connect turns raw NYC 311 request exports into an inspectable decision layer. Instead of drowning supervisors in raw row counts, it surfaces rate-based priorities, enforces minimum sample sizes, anchors open ages to the extract date, and traces every chart directly back to the underlying records.
-          </p>
+      <!-- Compact Floating Glass Borough Information Card -->
+      <aside
+        class="borough-card"
+        id="borough-card"
+        role="region"
+        aria-live="polite"
+        aria-label="Selected borough statistics"
+      >
+        <div class="borough-card-head">
+          <div>
+            <p class="borough-card-label">Borough Summary</p>
+            <h2 class="borough-card-name" id="card-borough-name">Manhattan</h2>
+          </div>
+          <button
+            type="button"
+            class="borough-card-close"
+            id="card-close-btn"
+            aria-label="Close borough details"
+          >&times;</button>
         </div>
 
-        <div class="about-panel glass-panel reveal-on-scroll">
-          <div class="about-panel-header">
-            <span>ANALYTICAL SAFEGUARDS IN THE SAMPLE</span>
-            <span class="tag-pill">Built-in logic</span>
+        <div class="borough-metrics">
+          <div class="metric-cell">
+            <span class="metric-cell-label">Total Requests</span>
+            <span class="metric-cell-value" id="card-requests">0</span>
           </div>
-          <div class="metric-grid">
-            <div class="metric-cell">
-              <span class="metric-label">Sample scope</span>
-              <strong>4 days × 2,000</strong>
-              <small>Aug 4, 12, 21 &amp; 30, 2026 capped extract</small>
-            </div>
-            <div class="metric-cell">
-              <span class="metric-label">Fair window</span>
-              <strong>12:00 AM–4:33 AM</strong>
-              <small>Equal time cut across all sampled days</small>
-            </div>
-            <div class="metric-cell">
-              <span class="metric-label">Ranking threshold</span>
-              <strong>&ge; 20 requests</strong>
-              <small>Prevents tiny-group percentages from dominating</small>
-            </div>
-            <div class="metric-cell">
-              <span class="metric-label">As-of reference</span>
-              <strong id="about-asof">Dec 4, 2026</strong>
-              <small>Open ages anchored to latest file date</small>
-            </div>
+          <div class="metric-cell">
+            <span class="metric-cell-label">Unresolved</span>
+            <span class="metric-cell-value is-accent" id="card-unresolved">0</span>
           </div>
-          <div class="about-footnote">
-            Transparent by design: flags data-quality gaps without silently dropping records.
+        </div>
+
+        <div class="progress-block">
+          <div class="progress-meta">
+            <span>Unresolved Share</span>
+            <span class="progress-pct" id="card-pct">0.0%</span>
+          </div>
+          <div class="progress-track" role="progressbar" id="card-progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Percentage of unresolved requests">
+            <div class="progress-fill" id="card-progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="borough-card-footer">
+          <button type="button" class="card-action-link" id="card-reset-btn">Return to full-city view</button>
+        </div>
+      </aside>
+
+      <!-- Graceful Dark Fallback Panel (only shown if WebGL / MapLibre / style provider is genuinely unreachable) -->
+      <div class="fallback-panel" id="fallback-panel" aria-live="polite">
+        <div class="fallback-card">
+          <p class="fallback-note" id="fallback-note">
+            The interactive 3D map is temporarily unavailable. Sample borough totals are shown below.
+          </p>
+          <ul class="fallback-list" id="fallback-list"></ul>
+          <div class="fallback-actions">
+            <button type="button" class="fallback-retry-btn" id="fallback-retry-btn">Retry 3D Map</button>
+            <span class="fallback-external-note">If blocked in a sandboxed preview, open this URL directly in a browser tab.</span>
           </div>
         </div>
       </div>
-    </section>
 
-    <section class="section workflow-section" id="how-it-works">
-      <div class="wrap">
-        <div class="section-head reveal-on-scroll">
-          <p class="section-eyebrow">OPERATIONAL WORKFLOW</p>
-          <h2 class="section-heading">From raw extract to prioritised action.</h2>
+      <!-- Floating Glass Data Control Dock -->
+      <div class="control-dock" role="toolbar" aria-label="Map metric and borough controls">
+        <div class="metric-toggle" role="group" aria-label="Pillar data metric">
+          <button type="button" class="metric-btn" id="toggle-requests" data-metric="requests" aria-pressed="true">Requests</button>
+          <button type="button" class="metric-btn" id="toggle-unresolved" data-metric="unresolved" aria-pressed="false">Unresolved</button>
         </div>
 
-        <div class="stages-track">
-          <div class="stage-connector" aria-hidden="true">
-            <span class="connector-pulse"></span>
-          </div>
+        <div class="dock-divider" aria-hidden="true"></div>
 
-          <article class="stage-card glass-panel reveal-on-scroll" style="--stagger:0ms">
-            <div class="stage-top">
-              <span class="stage-num">01</span>
-              <span class="stage-label">COLLECT</span>
-            </div>
-            <h3>Structured Ingestion</h3>
-            <p>
-              Bring service requests together using the existing dataset and validated CSV schema parsing, supporting US and ISO timestamps with header alias matching.
-            </p>
-            <span class="stage-meta">7 required columns · Client-side only</span>
-          </article>
-
-          <article class="stage-card glass-panel reveal-on-scroll" style="--stagger:120ms">
-            <div class="stage-top">
-              <span class="stage-num">02</span>
-              <span class="stage-label">ANALYSE</span>
-            </div>
-            <h3>Pattern &amp; Anomaly Detection</h3>
-            <p>
-              Identify agency resolution rates, side-by-side borough comparisons, unresolved backlogs, and single-day operational changes worth checking in the common window.
-            </p>
-            <span class="stage-meta">Median &amp; p90 close times · Lead detection</span>
-          </article>
-
-          <article class="stage-card glass-panel reveal-on-scroll" style="--stagger:240ms">
-            <div class="stage-top">
-              <span class="stage-num">03</span>
-              <span class="stage-label">PRIORITISE</span>
-            </div>
-            <h3>Desk-Level Triage</h3>
-            <p>
-              Help authorities click straight from any flagged agency, quality issue, or daily spike into the exact underlying requests to decide where attention is needed first.
-            </p>
-            <span class="stage-meta">Direct log traceability · Shift briefing</span>
-          </article>
+        <div class="dock-group" id="borough-buttons" role="group" aria-label="Focus on a New York City borough">
+          <button type="button" class="borough-btn" data-borough="Manhattan" aria-pressed="false">Manhattan</button>
+          <button type="button" class="borough-btn" data-borough="Brooklyn" aria-pressed="false">Brooklyn</button>
+          <button type="button" class="borough-btn" data-borough="Queens" aria-pressed="false">Queens</button>
+          <button type="button" class="borough-btn" data-borough="Bronx" aria-pressed="false">Bronx</button>
+          <button type="button" class="borough-btn" data-borough="Staten Island" aria-pressed="false">Staten Island</button>
+          <button type="button" class="reset-view-btn" id="btn-reset-view" hidden>Full City View</button>
         </div>
       </div>
+
+      <!-- Visually Hidden Accessible Data Table -->
+      <table class="sr-only">
+        <caption>New York City 311 sample borough totals</caption>
+        <thead>
+          <tr>
+            <th scope="col">Borough</th>
+            <th scope="col">Total Requests</th>
+            <th scope="col">Unresolved Requests</th>
+            <th scope="col">Percentage Unresolved</th>
+          </tr>
+        </thead>
+        <tbody id="sr-borough-table-body"></tbody>
+      </table>
     </section>
 
-    <section class="section capabilities-section" id="capabilities">
-      <div class="wrap">
-        <div class="section-head reveal-on-scroll">
-          <p class="section-eyebrow">PLATFORM CAPABILITIES</p>
-          <h2 class="section-heading">Purpose-built tools inside the Authority Portal.</h2>
-          <p class="section-lead">
-            Every card below reflects capabilities already live inside the City311 Connect dashboard.
-          </p>
-        </div>
-
-        <div class="capabilities-grid">
-          <article class="cap-card glass-panel reveal-on-scroll" style="--stagger:0ms">
-            <div class="cap-icon" aria-hidden="true">01</div>
-            <h3>Agency analysis</h3>
-            <p>Compare volume, unresolved counts, oldest backlog age, and median close behavior across municipal agencies and agency-problem pairs.</p>
-          </article>
-
-          <article class="cap-card glass-panel reveal-on-scroll" style="--stagger:70ms">
-            <div class="cap-icon" aria-hidden="true">02</div>
-            <h3>Borough comparison</h3>
-            <p>Compare % unresolved bars on a uniform 0–100% axis, median and p90 close hours, and filter within a single agency for like-with-like context.</p>
-          </article>
-
-          <article class="cap-card glass-panel reveal-on-scroll" style="--stagger:140ms">
-            <div class="cap-icon" aria-hidden="true">03</div>
-            <h3>Unresolved request monitoring</h3>
-            <p>Track open requests defined by non-closed status or missing close timestamp, with ages measured reproducibly against the file's latest date.</p>
-          </article>
-
-          <article class="cap-card glass-panel reveal-on-scroll" style="--stagger:210ms">
-            <div class="cap-icon" aria-hidden="true">04</div>
-            <h3>Review-first prioritisation</h3>
-            <p>Rank desks by share unresolved, unresolved count, or oldest open age while holding smaller groups (&lt;20 requests) separate to prevent noisy rankings.</p>
-          </article>
-
-          <article class="cap-card glass-panel reveal-on-scroll" style="--stagger:280ms">
-            <div class="cap-icon" aria-hidden="true">05</div>
-            <h3>Data quality inspection</h3>
-            <p>Click directly through flags for blank closed dates, negative close durations, unspecified boroughs, unreadable timestamps, and status mismatches.</p>
-          </article>
-
-          <article class="cap-card glass-panel reveal-on-scroll" style="--stagger:350ms">
-            <div class="cap-icon" aria-hidden="true">06</div>
-            <h3>Request-level traceability</h3>
-            <p>Activate any ranked agency row or day-spike lead to isolate its exact records in the request log, sorted oldest first with transparent context banners.</p>
-          </article>
-
-          <article class="cap-card glass-panel cap-wide reveal-on-scroll" style="--stagger:420ms">
-            <div class="cap-icon" aria-hidden="true">07</div>
-            <div>
-              <h3>Shift briefing and CSV export</h3>
-              <p>Copy a structured plain-text shift briefing summarizing top desks and caveats, generate copyable handoff notes, and download formula-safe RFC-4180 CSV slices.</p>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="section cta-section" id="portal-cta">
-      <div class="wrap">
-        <div class="cta-panel glass-panel reveal-on-scroll">
-          <div class="cta-glow" aria-hidden="true"></div>
-          <p class="section-eyebrow">AUTHORITY COMMAND ACCESS</p>
-          <h2 class="cta-title">Better insights. Smarter city operations.</h2>
-          <p class="cta-copy">
-            Launch the City311 Connect dashboard to inspect agency backlogs, cross-borough metrics, single-day changes, and individual request records.
-          </p>
-          <a class="btn-primary btn-large" href="login.html">
-            <span>ENTER AUTHORITY PORTAL</span>
-            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </a>
-        </div>
-      </div>
-    </section>
+    <footer class="map-caption-bar">
+      <p class="map-caption-text">
+        Pillars show borough totals from a sample extract, placed at borough centres, not individual request locations.
+      </p>
+      <p class="map-attribution-text">
+        Map data &amp; style:
+        <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a>,
+        <a href="https://openmaptiles.org" target="_blank" rel="noopener noreferrer">OpenMapTiles</a>,
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>.
+      </p>
+    </footer>
   </main>
 
-  <footer class="site-footer">
-    <div class="wrap footer-grid">
-      <div class="footer-brand">
-        <strong>City311 Connect</strong>
-        <p class="footer-tagline">The city, responding smarter.</p>
-        <p class="footer-copy">
-          Static client-side municipal triage prototype. No backend or tracking cookies; analysis executes directly in your browser.
-        </p>
-      </div>
+  <script>
+    (() => {
+      "use strict";
 
-      <div class="footer-nav">
-        <h3>Platform</h3>
-        <ul>
-          <li><a href="#hero">Home</a></li>
-          <li><a href="#about">About</a></li>
-          <li><a href="#capabilities">Capabilities</a></li>
-          <li><a href="#how-it-works">How It Works</a></li>
-          <li><a href="login.html#resident">Report an issue</a></li>
-          <li><a href="login.html">Authority Portal</a></li>
-        </ul>
-      </div>
+      /* Single replaceable borough sample dataset */
+      const BOROUGHS = [
+        {name: "Manhattan", lat: 40.7831, lng: -73.9712, requests: 1460, unresolved: 40},
+        {name: "Brooklyn", lat: 40.6782, lng: -73.9442, requests: 2485, unresolved: 101},
+        {name: "Queens", lat: 40.7282, lng: -73.7949, requests: 2129, unresolved: 115},
+        {name: "Bronx", lat: 40.8448, lng: -73.8648, requests: 1651, unresolved: 24},
+        {name: "Staten Island", lat: 40.5795, lng: -74.1502, requests: 271, unresolved: 16}
+      ];
 
-      <div class="footer-transparency">
-        <h3>Dataset Transparency Note</h3>
-        <p>
-          Bundled sample values reflect 8,000 NYC Open Data 311 requests (first 2,000 rows each from Aug 4, 12, 21, and 30, 2026). Street addresses and GPS coordinates are omitted in the extract; hero map markers and links are a stylized visual simulation rather than real-time location telemetry.
-        </p>
-        <a class="footer-link" href="DATA_SOURCE.md">Read DATA_SOURCE.md</a>
-      </div>
-    </div>
-  </footer>
+      const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
+      const PROVIDER_TIMEOUT_MS = 8000;
+      const INTRO_DURATION_MS = 6000;
+      const ORBIT_DEG_PER_SEC = 0.6;
+      const ORBIT_RESUME_DELAY_MS = 8000;
+      const MIN_PILLAR_HEIGHT = 680;
+      const MAX_PILLAR_HEIGHT = 5600;
+
+      const HERO_EL = document.getElementById("hero-map");
+      const MAP_CONTAINER = document.getElementById("map-canvas");
+      const LOADING_VEIL = document.getElementById("loading-veil");
+      const NETWORK_STATUS = document.getElementById("network-status");
+      const NETWORK_STATUS_TEXT = document.getElementById("network-status-text");
+      const PARTICLE_CANVAS = document.getElementById("ambient-particles");
+
+      const TOGGLE_REQUESTS = document.getElementById("toggle-requests");
+      const TOGGLE_UNRESOLVED = document.getElementById("toggle-unresolved");
+      const BOROUGH_BUTTONS = Array.from(document.querySelectorAll(".borough-btn"));
+      const RESET_VIEW_BTN = document.getElementById("btn-reset-view");
+      const EXPLORE_BTN = document.getElementById("btn-explore");
+
+      const CARD_EL = document.getElementById("borough-card");
+      const CARD_NAME = document.getElementById("card-borough-name");
+      const CARD_REQUESTS = document.getElementById("card-requests");
+      const CARD_UNRESOLVED = document.getElementById("card-unresolved");
+      const CARD_PCT = document.getElementById("card-pct");
+      const CARD_PROGRESSBAR = document.getElementById("card-progressbar");
+      const CARD_PROGRESS_FILL = document.getElementById("card-progress-fill");
+      const CARD_CLOSE_BTN = document.getElementById("card-close-btn");
+      const CARD_RESET_BTN = document.getElementById("card-reset-btn");
+
+      const FALLBACK_NOTE = document.getElementById("fallback-note");
+      const FALLBACK_LIST = document.getElementById("fallback-list");
+      const FALLBACK_RETRY_BTN = document.getElementById("fallback-retry-btn");
+      const SR_TABLE_BODY = document.getElementById("sr-borough-table-body");
+
+      const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+      const state = {
+        metric: "requests",
+        selectedBorough: null,
+        hoveredBorough: null,
+        exploringCity: false,
+        map: null,
+        styleReady: false,
+        mapRevealed: false,
+        fallbackActive: false,
+        introActive: false,
+        introDone: false,
+        orbitActive: false,
+        inViewport: true,
+        tabVisible: !document.hidden,
+        reducedMotion: reducedMotionQuery.matches,
+        currentHeights: Object.fromEntries(BOROUGHS.map(b => [b.name, 0])),
+        pillarAnimRaf: 0,
+        orbitRaf: 0,
+        orbitLastTs: 0,
+        resumeTimer: 0,
+        styleGuardTimer: 0,
+        revealGraceTimer: 0,
+        particleRaf: 0,
+        resizeObserver: null,
+        intersectionObserver: null
+      };
+
+      const numFmt = new Intl.NumberFormat("en-US");
+
+      function unresolvedPct(b) {
+        if (!b.requests) return 0;
+        return (b.unresolved / b.requests) * 100;
+      }
+
+      /* Populate visually hidden accessible table and fallback list immediately */
+      function renderAccessibleTable() {
+        SR_TABLE_BODY.textContent = "";
+        for (const b of BOROUGHS) {
+          const tr = document.createElement("tr");
+          const tdName = document.createElement("th");
+          tdName.scope = "row";
+          tdName.textContent = b.name;
+
+          const tdReq = document.createElement("td");
+          tdReq.textContent = numFmt.format(b.requests);
+
+          const tdUnres = document.createElement("td");
+          tdUnres.textContent = numFmt.format(b.unresolved);
+
+          const tdPct = document.createElement("td");
+          tdPct.textContent = unresolvedPct(b).toFixed(1) + "%";
+
+          tr.append(tdName, tdReq, tdUnres, tdPct);
+          SR_TABLE_BODY.appendChild(tr);
+        }
+      }
+
+      function renderFallbackList() {
+        const metric = state.metric;
+        const maxVal = Math.max(...BOROUGHS.map(b => b[metric]), 1);
+        FALLBACK_LIST.textContent = "";
+        for (const b of BOROUGHS) {
+          const li = document.createElement("li");
+          li.className = "fallback-row";
+
+          const top = document.createElement("div");
+          top.className = "fallback-row-top";
+
+          const nameSpan = document.createElement("span");
+          nameSpan.className = "fallback-borough";
+          nameSpan.textContent = b.name;
+
+          const numsSpan = document.createElement("span");
+          numsSpan.className = "fallback-nums";
+          const pct = unresolvedPct(b).toFixed(1);
+          numsSpan.textContent =
+            metric === "requests"
+              ? `${numFmt.format(b.requests)} requests · ${numFmt.format(b.unresolved)} open (${pct}%)`
+              : `${numFmt.format(b.unresolved)} open · ${numFmt.format(b.requests)} total (${pct}%)`;
+
+          top.append(nameSpan, numsSpan);
+
+          const track = document.createElement("div");
+          track.className = "fallback-bar-track";
+
+          const fill = document.createElement("div");
+          fill.className = "fallback-bar-fill";
+          const ratio = Math.sqrt(b[metric]) / Math.sqrt(maxVal);
+          fill.style.width = `${Math.max(12, Math.round(ratio * 100))}%`;
+
+          track.appendChild(fill);
+          li.append(top, track);
+          FALLBACK_LIST.appendChild(li);
+        }
+      }
+
+      function activateFallback(reason) {
+        if (state.fallbackActive) return;
+        state.fallbackActive = true;
+        clearTimeout(state.styleGuardTimer);
+        clearTimeout(state.revealGraceTimer);
+        stopOrbit();
+        stopParticles();
+        if (state.map) {
+          const mapToRemove = state.map;
+          state.map = null;
+          setTimeout(() => {
+            try {
+              mapToRemove.remove();
+            } catch (_) {
+              /* ignore cleanup AbortError */
+            }
+          }, 0);
+        }
+        LOADING_VEIL.classList.add("is-hidden");
+        HERO_EL.classList.add("is-fallback");
+        NETWORK_STATUS.classList.add("is-offline");
+        NETWORK_STATUS_TEXT.textContent = "SAMPLE DATA SUMMARY";
+        if (reason) {
+          FALLBACK_NOTE.textContent =
+            "The interactive 3D map is temporarily unavailable (" +
+            reason +
+            "). Sample borough totals are shown below.";
+        }
+        renderFallbackList();
+      }
+
+      function supportsWebGL() {
+        try {
+          const canvas = document.createElement("canvas");
+          const gl =
+            canvas.getContext("webgl2", {failIfMajorPerformanceCaveat: false}) ||
+            canvas.getContext("webgl", {failIfMajorPerformanceCaveat: false}) ||
+            canvas.getContext("experimental-webgl");
+          return Boolean(gl);
+        } catch (_) {
+          return false;
+        }
+      }
+
+      /* Fetch with AbortController timeout */
+      async function fetchJsonWithTimeout(url, timeoutMs) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const res = await fetch(url, {signal: controller.signal, mode: "cors"});
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+          return await res.json();
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      /* Pre-transform OpenFreeMap Liberty style JSON cleanly in memory BEFORE passing to MapLibre:
+         - Removes unused ne2_shaded raster source & hidden POI/shield layers (zero wasted fetches)
+         - Strips light-mode sprite fill-pattern/icon-image & removes sprite fetch dependency
+         - Re-themes water, land, roads, bridges, tunnels, boundaries, and 3D buildings to futuristic dark navy + cyan
+         - Ensures building-3d renders real vector building heights starting at minzoom 12
+         - Adds arterial cyan glow and tall-tower crown highlights directly in the style spec */
+      function transformLibertyStyle(rawStyle, resolvedTileJson) {
+        const style = JSON.parse(JSON.stringify(rawStyle));
+
+        /* Remove unused natural_earth raster source and unused sprite sheet */
+        if (style.sources && style.sources.ne2_shaded) {
+          delete style.sources.ne2_shaded;
+        }
+        delete style.sprite;
+
+        /* Inline resolved openmaptiles TileJSON so vector tile fetching starts immediately on frame 0 */
+        if (style.sources && style.sources.openmaptiles && resolvedTileJson) {
+          const src = {
+            type: "vector",
+            tiles: resolvedTileJson.tiles,
+            minzoom: typeof resolvedTileJson.minzoom === "number" ? resolvedTileJson.minzoom : 0,
+            maxzoom: typeof resolvedTileJson.maxzoom === "number" ? resolvedTileJson.maxzoom : 14,
+            attribution:
+              resolvedTileJson.attribution ||
+              '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://openmaptiles.org" target="_blank">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'
+          };
+          if (Array.isArray(resolvedTileJson.bounds)) src.bounds = resolvedTileJson.bounds;
+          style.sources.openmaptiles = src;
+        }
+
+        /* Configure atmospheric directional light & dark horizon sky directly on the style */
+        style.light = {
+          anchor: "viewport",
+          color: "#8BE4FA",
+          intensity: 0.45,
+          position: [1.35, 208, 38]
+        };
+
+        style.sky = {
+          "sky-color": "#050914",
+          "sky-horizon-blend": 0.52,
+          "horizon-color": "#0E314F",
+          "horizon-fog-blend": 0.76,
+          "fog-color": "#050914",
+          "fog-ground-blend": 0.86
+        };
+
+        const dropLayerPatterns = [
+          /^natural_earth$/,
+          /^poi_/,
+          /^highway-shield/,
+          /^road_shield/,
+          /^highway-name-path/,
+          /^highway-name-minor/,
+          /^road_one_way_arrow/,
+          /^airport$/,
+          /^waterway_line_label$/,
+          /^label_village$/,
+          /^label_other$/,
+          /^label_country/,
+          /^label_state$/
+        ];
+
+        const transformedLayers = [];
+        let hasBuilding3d = false;
+
+        for (const layer of style.layers || []) {
+          const id = layer.id || "";
+          if (dropLayerPatterns.some(rx => rx.test(id))) continue;
+
+          layer.paint = layer.paint || {};
+          layer.layout = layer.layout || {};
+
+          if (layer.type === "background") {
+            layer.paint["background-color"] = "#050914";
+            transformedLayers.push(layer);
+            continue;
+          }
+
+          if (layer.type === "fill") {
+            delete layer.paint["fill-pattern"];
+            if (id === "water") {
+              layer.paint["fill-color"] = "#040B18";
+            } else if (
+              id === "park" ||
+              id.startsWith("landcover_wood") ||
+              id.startsWith("landcover_grass") ||
+              id.startsWith("landcover_wetland")
+            ) {
+              layer.paint["fill-color"] = "#071928";
+            } else if (id === "building") {
+              layer.paint["fill-color"] = "#09182B";
+              layer.paint["fill-outline-color"] = "rgba(34, 211, 238, 0.14)";
+              layer.paint["fill-opacity"] = 0.85;
+              layer.minzoom = 12;
+              layer.maxzoom = 13.4;
+            } else if (id === "aeroway_fill") {
+              layer.paint["fill-color"] = "#0A1C32";
+            } else if (id === "road_area_pattern") {
+              layer.paint["fill-color"] = "#0B1F35";
+            } else {
+              layer.paint["fill-color"] = "#081426";
+            }
+            transformedLayers.push(layer);
+            continue;
+          }
+
+          if (layer.type === "line") {
+            delete layer.paint["line-pattern"];
+            if (id.startsWith("waterway")) {
+              layer.paint["line-color"] = "#071A30";
+            } else if (id === "park_outline") {
+              layer.paint["line-color"] = "rgba(45, 212, 191, 0.15)";
+            } else if (id.startsWith("boundary")) {
+              layer.paint["line-color"] = "rgba(34, 211, 238, 0.22)";
+            } else if (id.includes("_casing")) {
+              layer.paint["line-color"] = "#050C19";
+              layer.paint["line-opacity"] = 0.72;
+            } else if (id.includes("motorway")) {
+              layer.paint["line-color"] = "#1F5D82";
+              layer.paint["line-opacity"] = 0.92;
+            } else if (id.includes("trunk_primary")) {
+              layer.paint["line-color"] = "#17486B";
+              layer.paint["line-opacity"] = 0.86;
+            } else if (id.includes("secondary_tertiary")) {
+              layer.paint["line-color"] = "#113350";
+              layer.paint["line-opacity"] = 0.78;
+            } else if (id.includes("rail")) {
+              layer.paint["line-color"] = "#112C45";
+              layer.paint["line-opacity"] = 0.5;
+            } else if (id.startsWith("aeroway")) {
+              layer.paint["line-color"] = "#153657";
+            } else {
+              layer.paint["line-color"] = "#0D233A";
+              layer.paint["line-opacity"] = 0.64;
+            }
+            transformedLayers.push(layer);
+            continue;
+          }
+
+          if (layer.type === "fill-extrusion" && id === "building-3d") {
+            hasBuilding3d = true;
+            /* Add subtle cyan arterial road glow directly beneath 3D buildings */
+            transformedLayers.push({
+              id: "cyber-arterial-glow",
+              type: "line",
+              source: "openmaptiles",
+              "source-layer": "transportation",
+              filter: ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary"]]],
+              paint: {
+                "line-color": "#22D3EE",
+                "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.5, 12, 3.0, 15, 5.5],
+                "line-blur": 3.2,
+                "line-opacity": ["interpolate", ["linear"], ["zoom"], 9, 0.11, 12, 0.19, 15, 0.26]
+              }
+            });
+
+            layer.minzoom = 12;
+            layer.paint = {
+              "fill-extrusion-color": [
+                "interpolate",
+                ["linear"],
+                ["coalesce", ["get", "render_height"], 14],
+                0, "#0A1B32",
+                22, "#0E2744",
+                60, "#13395E",
+                120, "#1A537C",
+                220, "#21779C",
+                360, "#22C1DC"
+              ],
+              "fill-extrusion-height": ["coalesce", ["get", "render_height"], 14],
+              "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+              "fill-extrusion-opacity": 0.94,
+              "fill-extrusion-vertical-gradient": true
+            };
+            transformedLayers.push(layer);
+
+            /* Subtle cyan crown catch-light on major tall towers (>= 85m) */
+            transformedLayers.push({
+              id: "building-3d-crowns",
+              type: "fill-extrusion",
+              source: "openmaptiles",
+              "source-layer": "building",
+              minzoom: 12,
+              filter: [
+                "all",
+                ["!", ["has", "hide_3d"]],
+                [">=", ["coalesce", ["get", "render_height"], 0], 85]
+              ],
+              paint: {
+                "fill-extrusion-color": "#22D3EE",
+                "fill-extrusion-base": ["-", ["coalesce", ["get", "render_height"], 85], 2.5],
+                "fill-extrusion-height": ["+", ["coalesce", ["get", "render_height"], 85], 1.2],
+                "fill-extrusion-opacity": 0.45
+              }
+            });
+            continue;
+          }
+
+          if (layer.type === "symbol") {
+            delete layer.layout["icon-image"];
+            layer.paint["text-color"] = "rgba(186, 204, 224, 0.72)";
+            layer.paint["text-halo-color"] = "rgba(5, 9, 20, 0.94)";
+            layer.paint["text-halo-width"] = 1.5;
+            transformedLayers.push(layer);
+            continue;
+          }
+
+          transformedLayers.push(layer);
+        }
+
+        if (!hasBuilding3d && style.sources && style.sources.openmaptiles) {
+          transformedLayers.push({
+            id: "building-3d",
+            type: "fill-extrusion",
+            source: "openmaptiles",
+            "source-layer": "building",
+            minzoom: 12,
+            filter: ["!", ["has", "hide_3d"]],
+            paint: {
+              "fill-extrusion-color": [
+                "interpolate",
+                ["linear"],
+                ["coalesce", ["get", "render_height"], 14],
+                0, "#0A1B32",
+                60, "#13395E",
+                160, "#1D658C",
+                320, "#22C1DC"
+              ],
+              "fill-extrusion-height": ["coalesce", ["get", "render_height"], 14],
+              "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+              "fill-extrusion-opacity": 0.94,
+              "fill-extrusion-vertical-gradient": true
+            }
+          });
+        }
+
+        style.layers = transformedLayers;
+        return style;
+      }
+
+      /* Responsive camera presets */
+      function getOverviewCamera() {
+        const w = window.innerWidth;
+        if (w <= 480) {
+          return {center: [-73.965, 40.715], zoom: 9.35, pitch: 44, bearing: -18};
+        }
+        if (w <= 820) {
+          return {center: [-73.965, 40.718], zoom: 9.85, pitch: 50, bearing: -20};
+        }
+        if (w <= 1100) {
+          return {center: [-73.97, 40.72], zoom: 10.2, pitch: 56, bearing: -24};
+        }
+        return {center: [-73.97, 40.72], zoom: 10.6, pitch: 62, bearing: -25};
+      }
+
+      function getBoroughCamera(borough) {
+        const w = window.innerWidth;
+        /* Zoom >= 13.8 on desktop ensures OpenMapTiles z13/z14 3D vector buildings render in crisp detail */
+        const zoom = w <= 640 ? 13.2 : 14.0;
+        const pitch = w <= 640 ? 48 : 63;
+        const bearing = borough.name === "Manhattan" ? -28 : -22;
+        return {
+          center: [borough.lng, borough.lat],
+          zoom,
+          pitch,
+          bearing
+        };
+      }
+
+      function getExploreSkylineCamera() {
+        const w = window.innerWidth;
+        return {
+          center: [-73.984, 40.746],
+          zoom: w <= 640 ? 13.4 : 14.4,
+          pitch: w <= 640 ? 50 : 65,
+          bearing: -24
+        };
+      }
+
+      /* Square-root pillar height scaling */
+      function computeTargetHeights(metric) {
+        const maxVal = Math.max(...BOROUGHS.map(b => b[metric]), 1);
+        const result = {};
+        for (const b of BOROUGHS) {
+          const val = Math.max(0, b[metric]);
+          const norm = Math.sqrt(val) / Math.sqrt(maxVal);
+          result[b.name] = Math.round(MIN_PILLAR_HEIGHT + norm * (MAX_PILLAR_HEIGHT - MIN_PILLAR_HEIGHT));
+        }
+        return result;
+      }
+
+      /* Geographic geometry builders (Mercator aspect-ratio corrected) */
+      function makeSquarePolygon(lng, lat, halfMeters) {
+        const dLat = halfMeters / 111320;
+        const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+        const dLng = halfMeters / (111320 * cosLat);
+        return [[
+          [lng - dLng, lat - dLat],
+          [lng + dLng, lat - dLat],
+          [lng + dLng, lat + dLat],
+          [lng - dLng, lat + dLat],
+          [lng - dLng, lat - dLat]
+        ]];
+      }
+
+      function makeCirclePolygon(lng, lat, radiusMeters, steps = 32) {
+        const dLat = radiusMeters / 111320;
+        const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+        const dLng = radiusMeters / (111320 * cosLat);
+        const ring = [];
+        for (let i = 0; i <= steps; i++) {
+          const a = (i / steps) * Math.PI * 2;
+          ring.push([lng + Math.cos(a) * dLng, lat + Math.sin(a) * dLat]);
+        }
+        return [ring];
+      }
+
+      /* Consolidated GeoJSON builder (2 sources total for optimal worker performance) */
+      function buildPillarGeoJSON(heightsMap) {
+        const polyFeatures = [];
+        const labelFeatures = [];
+
+        for (const b of BOROUGHS) {
+          const h = Math.max(0, heightsMap[b.name] || 0);
+          const isActive = state.selectedBorough === b.name || state.hoveredBorough === b.name;
+          const pct = Number(unresolvedPct(b).toFixed(1));
+          const baseProps = {
+            name: b.name,
+            requests: b.requests,
+            unresolved: b.unresolved,
+            pct,
+            height: h,
+            haloHeight: h > 0 ? Math.max(240, Math.round(h * 0.24)) : 0,
+            capBase: h > 95 ? h - 85 : 0,
+            capHeight: h > 10 ? h + 32 : 0,
+            active: isActive ? 1 : 0,
+            metric: state.metric
+          };
+
+          polyFeatures.push(
+            {
+              type: "Feature",
+              properties: {...baseProps, kind: "ring-outer"},
+              geometry: {type: "Polygon", coordinates: makeCirclePolygon(b.lng, b.lat, 1650, 32)}
+            },
+            {
+              type: "Feature",
+              properties: {...baseProps, kind: "ring-inner"},
+              geometry: {type: "Polygon", coordinates: makeCirclePolygon(b.lng, b.lat, 1080, 32)}
+            },
+            {
+              type: "Feature",
+              properties: {...baseProps, kind: "halo"},
+              geometry: {type: "Polygon", coordinates: makeSquarePolygon(b.lng, b.lat, 790)}
+            },
+            {
+              type: "Feature",
+              properties: {...baseProps, kind: "core"},
+              geometry: {type: "Polygon", coordinates: makeSquarePolygon(b.lng, b.lat, 430)}
+            },
+            {
+              type: "Feature",
+              properties: {...baseProps, kind: "cap"},
+              geometry: {type: "Polygon", coordinates: makeSquarePolygon(b.lng, b.lat, 445)}
+            }
+          );
+
+          labelFeatures.push({
+            type: "Feature",
+            properties: {
+              ...baseProps,
+              labelText:
+                state.metric === "requests"
+                  ? `${b.name}\n${numFmt.format(b.requests)}`
+                  : `${b.name}\n${numFmt.format(b.unresolved)} open`
+            },
+            geometry: {type: "Point", coordinates: [b.lng, b.lat - 0.0155]}
+          });
+        }
+
+        return {
+          polygons: {type: "FeatureCollection", features: polyFeatures},
+          labels: {type: "FeatureCollection", features: labelFeatures}
+        };
+      }
+
+      function syncPillarSources() {
+        const map = state.map;
+        if (!map || !state.styleReady) return;
+        const data = buildPillarGeoJSON(state.currentHeights);
+        const polySrc = map.getSource("borough-pillars-src");
+        const labelSrc = map.getSource("borough-labels-src");
+        if (polySrc) polySrc.setData(data.polygons);
+        if (labelSrc) labelSrc.setData(data.labels);
+      }
+
+      function animatePillarHeights(targetHeights, durationMs = 700) {
+        cancelAnimationFrame(state.pillarAnimRaf);
+        if (state.reducedMotion || durationMs <= 0) {
+          state.currentHeights = {...targetHeights};
+          syncPillarSources();
+          return;
+        }
+        const startHeights = {...state.currentHeights};
+        const startTime = performance.now();
+
+        function step(now) {
+          const elapsed = now - startTime;
+          const t = Math.min(1, elapsed / durationMs);
+          const eased = 1 - Math.pow(1 - t, 3);
+          for (const b of BOROUGHS) {
+            const from = startHeights[b.name] || 0;
+            const to = targetHeights[b.name] || 0;
+            state.currentHeights[b.name] = Math.round(from + (to - from) * eased);
+          }
+          syncPillarSources();
+          if (t < 1) {
+            state.pillarAnimRaf = requestAnimationFrame(step);
+          } else {
+            state.pillarAnimRaf = 0;
+          }
+        }
+        state.pillarAnimRaf = requestAnimationFrame(step);
+      }
+
+      /* Add 5 Glowing 3D Borough Data Pillars & Base Rings after style loads */
+      function addBoroughPillarLayers(map) {
+        if (map.getSource("borough-pillars-src")) return;
+        const initialData = buildPillarGeoJSON(state.currentHeights);
+
+        map.addSource("borough-pillars-src", {type: "geojson", data: initialData.polygons});
+        map.addSource("borough-labels-src", {type: "geojson", data: initialData.labels});
+
+        /* Outer illuminated ring */
+        map.addLayer({
+          id: "borough-ring-outer",
+          type: "line",
+          source: "borough-pillars-src",
+          filter: ["==", ["get", "kind"], "ring-outer"],
+          paint: {
+            "line-color": [
+              "case",
+              ["==", ["get", "active"], 1], "#67E8F9",
+              "#2DD4BF"
+            ],
+            "line-width": ["case", ["==", ["get", "active"], 1], 3.2, 2.2],
+            "line-blur": 3,
+            "line-opacity": ["case", ["==", ["get", "active"], 1], 0.72, 0.36]
+          }
+        });
+
+        /* Inner glowing base disc + crisp ring */
+        map.addLayer({
+          id: "borough-ring-fill",
+          type: "fill",
+          source: "borough-pillars-src",
+          filter: ["==", ["get", "kind"], "ring-inner"],
+          paint: {
+            "fill-color": "#22D3EE",
+            "fill-opacity": ["case", ["==", ["get", "active"], 1], 0.22, 0.09]
+          }
+        });
+
+        map.addLayer({
+          id: "borough-ring-inner",
+          type: "line",
+          source: "borough-pillars-src",
+          filter: ["==", ["get", "kind"], "ring-inner"],
+          paint: {
+            "line-color": [
+              "case",
+              ["==", ["get", "active"], 1], "#FFFFFF",
+              "#22D3EE"
+            ],
+            "line-width": ["case", ["==", ["get", "active"], 1], 2.4, 1.6],
+            "line-opacity": ["case", ["==", ["get", "active"], 1], 0.95, 0.68]
+          }
+        });
+
+        /* Translucent wider base extrusion glow (constant opacity per MapLibre 4.7.1 spec) */
+        map.addLayer({
+          id: "borough-pillars-halo",
+          type: "fill-extrusion",
+          source: "borough-pillars-src",
+          filter: ["==", ["get", "kind"], "halo"],
+          paint: {
+            "fill-extrusion-color": [
+              "case",
+              ["==", ["get", "active"], 1], "#7CEEFF",
+              ["==", ["get", "metric"], "unresolved"], "#2DD4BF",
+              "#22D3EE"
+            ],
+            "fill-extrusion-height": ["get", "haloHeight"],
+            "fill-extrusion-base": 0,
+            "fill-extrusion-opacity": 0.24,
+            "fill-extrusion-vertical-gradient": true
+          }
+        });
+
+        /* Core 3D square data pillar */
+        map.addLayer({
+          id: "borough-pillars-core",
+          type: "fill-extrusion",
+          source: "borough-pillars-src",
+          filter: ["==", ["get", "kind"], "core"],
+          paint: {
+            "fill-extrusion-color": [
+              "case",
+              ["==", ["get", "active"], 1], "#7CEEFF",
+              ["==", ["get", "metric"], "unresolved"], "#2DD4BF",
+              "#22D3EE"
+            ],
+            "fill-extrusion-height": ["get", "height"],
+            "fill-extrusion-base": 0,
+            "fill-extrusion-opacity": 0.9,
+            "fill-extrusion-vertical-gradient": true
+          }
+        });
+
+        /* Luminous crown cap at pillar apex */
+        map.addLayer({
+          id: "borough-pillars-cap",
+          type: "fill-extrusion",
+          source: "borough-pillars-src",
+          filter: ["==", ["get", "kind"], "cap"],
+          paint: {
+            "fill-extrusion-color": [
+              "case",
+              ["==", ["get", "active"], 1], "#FFFFFF",
+              "#CCFBF1"
+            ],
+            "fill-extrusion-base": ["get", "capBase"],
+            "fill-extrusion-height": ["get", "capHeight"],
+            "fill-extrusion-opacity": 0.94
+          }
+        });
+
+        /* Clean borough ground label */
+        map.addLayer({
+          id: "borough-labels",
+          type: "symbol",
+          source: "borough-labels-src",
+          layout: {
+            "text-field": ["get", "labelText"],
+            "text-size": ["interpolate", ["linear"], ["zoom"], 9, 10.5, 11, 12, 13, 13.5],
+            "text-font": ["Noto Sans Bold"],
+            "text-anchor": "top",
+            "text-allow-overlap": true,
+            "text-ignore-placement": false,
+            "text-line-height": 1.25
+          },
+          paint: {
+            "text-color": [
+              "case",
+              ["==", ["get", "active"], 1], "#FFFFFF",
+              "#E2E8F0"
+            ],
+            "text-halo-color": "rgba(5, 9, 20, 0.94)",
+            "text-halo-width": 1.8
+          }
+        });
+      }
+
+      /* Interactive Borough Information Card */
+      function showBoroughCard(boroughName) {
+        const b = BOROUGHS.find(item => item.name === boroughName);
+        if (!b) return;
+        const pct = unresolvedPct(b);
+        CARD_NAME.textContent = b.name;
+        CARD_REQUESTS.textContent = numFmt.format(b.requests);
+        CARD_UNRESOLVED.textContent = numFmt.format(b.unresolved);
+        CARD_PCT.textContent = pct.toFixed(1) + "%";
+        const barPct = Math.min(100, Math.max(3, pct));
+        CARD_PROGRESS_FILL.style.width = barPct.toFixed(1) + "%";
+        CARD_PROGRESSBAR.setAttribute("aria-valuenow", pct.toFixed(1));
+        CARD_EL.classList.add("is-visible");
+      }
+
+      function hideBoroughCard() {
+        CARD_EL.classList.remove("is-visible");
+      }
+
+      function ensurePillarsVisibleOnInterrupt() {
+        if (state.introActive || !state.introDone) {
+          state.introActive = false;
+          state.introDone = true;
+          animatePillarHeights(computeTargetHeights(state.metric), 800);
+        }
+      }
+
+      function updateControlStates() {
+        TOGGLE_REQUESTS.setAttribute("aria-pressed", String(state.metric === "requests"));
+        TOGGLE_UNRESOLVED.setAttribute("aria-pressed", String(state.metric === "unresolved"));
+
+        for (const btn of BOROUGH_BUTTONS) {
+          const isSelected = btn.dataset.borough === state.selectedBorough;
+          btn.setAttribute("aria-pressed", String(isSelected));
+        }
+
+        const showReset = Boolean(state.selectedBorough || state.exploringCity);
+        RESET_VIEW_BTN.hidden = !showReset;
+      }
+
+      function setMetric(nextMetric) {
+        if (state.metric === nextMetric) return;
+        state.metric = nextMetric;
+        updateControlStates();
+        if (state.fallbackActive) {
+          renderFallbackList();
+          return;
+        }
+        const targets = computeTargetHeights(nextMetric);
+        animatePillarHeights(targets, 680);
+      }
+
+      function selectBorough(boroughName, flyCamera = true) {
+        const b = BOROUGHS.find(item => item.name === boroughName);
+        if (!b) return;
+        ensurePillarsVisibleOnInterrupt();
+        state.selectedBorough = b.name;
+        state.exploringCity = false;
+        updateControlStates();
+        showBoroughCard(b.name);
+        syncPillarSources();
+
+        if (state.map && flyCamera) {
+          pauseOrbitAndScheduleResume();
+          const target = getBoroughCamera(b);
+          if (state.reducedMotion) {
+            state.map.jumpTo(target);
+          } else {
+            state.map.flyTo({
+              ...target,
+              duration: 1850,
+              essential: true,
+              curve: 1.35
+            });
+          }
+        }
+      }
+
+      function resetToOverview() {
+        ensurePillarsVisibleOnInterrupt();
+        state.selectedBorough = null;
+        state.hoveredBorough = null;
+        state.exploringCity = false;
+        updateControlStates();
+        hideBoroughCard();
+        syncPillarSources();
+
+        if (state.map) {
+          pauseOrbitAndScheduleResume();
+          const overview = getOverviewCamera();
+          if (state.reducedMotion) {
+            state.map.jumpTo(overview);
+          } else {
+            state.map.flyTo({
+              ...overview,
+              duration: 1900,
+              essential: true,
+              curve: 1.3
+            });
+          }
+        }
+      }
+
+      function exploreCitySkyline() {
+        if (state.fallbackActive) {
+          FALLBACK_LIST.scrollIntoView({behavior: state.reducedMotion ? "auto" : "smooth", block: "nearest"});
+          return;
+        }
+        ensurePillarsVisibleOnInterrupt();
+        state.selectedBorough = null;
+        state.exploringCity = true;
+        updateControlStates();
+        hideBoroughCard();
+        syncPillarSources();
+
+        if (state.map) {
+          pauseOrbitAndScheduleResume();
+          const target = getExploreSkylineCamera();
+          if (state.reducedMotion) {
+            state.map.jumpTo(target);
+          } else {
+            state.map.flyTo({
+              ...target,
+              duration: 2400,
+              essential: true,
+              curve: 1.35
+            });
+          }
+        }
+      }
+
+      /* Subtle Continuous Camera Orbit (0.6 deg/sec) with 8s Inactivity Resume */
+      function canRunOrbit() {
+        return (
+          state.map &&
+          state.mapRevealed &&
+          state.introDone &&
+          !state.introActive &&
+          !state.fallbackActive &&
+          !state.reducedMotion &&
+          state.inViewport &&
+          state.tabVisible
+        );
+      }
+
+      function startOrbit() {
+        if (state.orbitActive || !canRunOrbit()) return;
+        state.orbitActive = true;
+        state.orbitLastTs = performance.now();
+
+        function tick(now) {
+          if (!state.orbitActive || !canRunOrbit()) {
+            state.orbitActive = false;
+            state.orbitRaf = 0;
+            return;
+          }
+          const dt = Math.min(0.1, (now - state.orbitLastTs) / 1000);
+          state.orbitLastTs = now;
+          const nextBearing = state.map.getBearing() + ORBIT_DEG_PER_SEC * dt;
+          state.map.setBearing(nextBearing);
+          state.orbitRaf = requestAnimationFrame(tick);
+        }
+        state.orbitRaf = requestAnimationFrame(tick);
+      }
+
+      function stopOrbit() {
+        state.orbitActive = false;
+        if (state.orbitRaf) {
+          cancelAnimationFrame(state.orbitRaf);
+          state.orbitRaf = 0;
+        }
+      }
+
+      function pauseOrbitAndScheduleResume() {
+        stopOrbit();
+        clearTimeout(state.resumeTimer);
+        if (state.reducedMotion || state.fallbackActive) return;
+        state.resumeTimer = setTimeout(() => {
+          if (canRunOrbit()) startOrbit();
+        }, ORBIT_RESUME_DELAY_MS);
+      }
+
+      /* Restrained Ambient Floating Particles Overlay */
+      let particles = [];
+
+      function initParticles() {
+        if (!PARTICLE_CANVAS || state.reducedMotion) return;
+        const ctx = PARTICLE_CANVAS.getContext("2d");
+        if (!ctx) return;
+
+        function resize() {
+          const rect = HERO_EL.getBoundingClientRect();
+          const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+          PARTICLE_CANVAS.width = Math.max(1, Math.floor(rect.width * dpr));
+          PARTICLE_CANVAS.height = Math.max(1, Math.floor(rect.height * dpr));
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          const count = rect.width < 640 ? 12 : 20;
+          particles = Array.from({length: count}, (_, i) => ({
+            x: Math.random() * rect.width,
+            y: Math.random() * rect.height,
+            vx: (Math.random() - 0.5) * 0.22 + 0.08,
+            vy: -0.14 - Math.random() * 0.18,
+            r: 1 + Math.random() * 1.35,
+            alpha: 0.14 + Math.random() * 0.24,
+            hue: i % 3 === 0 ? "45, 212, 191" : "34, 211, 238",
+            len: 10 + Math.random() * 18
+          }));
+        }
+
+        resize();
+        if (state.resizeObserver) state.resizeObserver.disconnect();
+        state.resizeObserver = new ResizeObserver(resize);
+        state.resizeObserver.observe(HERO_EL);
+
+        function draw() {
+          if (state.reducedMotion || state.fallbackActive || !state.inViewport || !state.tabVisible) {
+            state.particleRaf = 0;
+            return;
+          }
+          const w = HERO_EL.clientWidth;
+          const h = HERO_EL.clientHeight;
+          ctx.clearRect(0, 0, w, h);
+
+          for (const p of particles) {
+            p.x += p.vx;
+            p.y += p.vy;
+            if (p.y < -24) {
+              p.y = h + 16;
+              p.x = Math.random() * w;
+            }
+            if (p.x > w + 24) p.x = -12;
+            if (p.x < -24) p.x = w + 12;
+
+            ctx.beginPath();
+            ctx.strokeStyle = `rgba(${p.hue}, ${p.alpha * 0.55})`;
+            ctx.lineWidth = p.r * 0.7;
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x - p.vx * p.len * 2.2, p.y - p.vy * p.len * 2.2);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.fillStyle = `rgba(${p.hue}, ${p.alpha})`;
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          state.particleRaf = requestAnimationFrame(draw);
+        }
+
+        state.particleRaf = requestAnimationFrame(draw);
+      }
+
+      function stopParticles() {
+        if (state.particleRaf) {
+          cancelAnimationFrame(state.particleRaf);
+          state.particleRaf = 0;
+        }
+      }
+
+      function resumeParticlesIfAllowed() {
+        if (!state.particleRaf && !state.reducedMotion && !state.fallbackActive && state.inViewport && state.tabVisible) {
+          initParticles();
+        }
+      }
+
+      /* MapLibre Interaction Wiring */
+      function wireMapInteractions(map) {
+        const interactiveLayers = [
+          "borough-pillars-core",
+          "borough-pillars-halo",
+          "borough-pillars-cap",
+          "borough-ring-fill"
+        ];
+
+        for (const layerId of interactiveLayers) {
+          map.on("mouseenter", layerId, () => {
+            map.getCanvas().style.cursor = "pointer";
+          });
+
+          map.on("mousemove", layerId, e => {
+            const feature = e.features && e.features[0];
+            if (!feature) return;
+            const name = feature.properties && feature.properties.name;
+            if (!name) return;
+            if (state.hoveredBorough !== name) {
+              state.hoveredBorough = name;
+              syncPillarSources();
+              if (!state.selectedBorough) {
+                showBoroughCard(name);
+              }
+            }
+          });
+
+          map.on("mouseleave", layerId, () => {
+            map.getCanvas().style.cursor = "";
+            if (state.hoveredBorough) {
+              state.hoveredBorough = null;
+              syncPillarSources();
+              if (!state.selectedBorough) {
+                hideBoroughCard();
+              }
+            }
+          });
+
+          map.on("click", layerId, e => {
+            const feature = e.features && e.features[0];
+            const name = feature && feature.properties && feature.properties.name;
+            if (name) {
+              selectBorough(name, true);
+            }
+          });
+        }
+
+        const userEvents = ["dragstart", "zoomstart", "rotatestart", "pitchstart", "mousedown", "touchstart", "wheel"];
+        for (const ev of userEvents) {
+          map.on(ev, e => {
+            if (e && e.originalEvent) {
+              if (state.introActive) {
+                ensurePillarsVisibleOnInterrupt();
+              }
+              pauseOrbitAndScheduleResume();
+            }
+          });
+        }
+      }
+
+      /* Smoothly reveal the 3D scene and launch the 6-second cinematic camera introduction.
+         Triggered as soon as style + initial tiles are ready — never blocked by a single slow edge tile. */
+      function revealMapAndStartIntro(map) {
+        if (state.mapRevealed || state.fallbackActive) return;
+        state.mapRevealed = true;
+        clearTimeout(state.styleGuardTimer);
+        clearTimeout(state.revealGraceTimer);
+
+        HERO_EL.classList.add("is-ready");
+        LOADING_VEIL.classList.add("is-hidden");
+        NETWORK_STATUS.classList.remove("is-offline");
+        NETWORK_STATUS_TEXT.textContent = "SMART CITY NETWORK · CONNECTED";
+
+        if (state.reducedMotion) {
+          state.introDone = true;
+          state.currentHeights = computeTargetHeights(state.metric);
+          syncPillarSources();
+          return;
+        }
+
+        state.introActive = true;
+        const targetCam = getOverviewCamera();
+        map.flyTo({
+          center: targetCam.center,
+          zoom: targetCam.zoom,
+          pitch: targetCam.pitch,
+          bearing: targetCam.bearing,
+          duration: INTRO_DURATION_MS,
+          easing: t => 1 - Math.pow(1 - t, 3),
+          essential: true
+        });
+
+        map.once("moveend", () => {
+          if (!state.introActive) return;
+          state.introActive = false;
+          state.introDone = true;
+          animatePillarHeights(computeTargetHeights(state.metric), 1150);
+          startOrbit();
+        });
+
+        initParticles();
+      }
+
+      /* Async Map Initialization: verifies MapLibre, Style JSON, and OpenMapTiles TileJSON before booting */
+      async function initMap() {
+        state.fallbackActive = false;
+        state.styleReady = false;
+        state.mapRevealed = false;
+        state.introActive = false;
+        state.introDone = false;
+        HERO_EL.classList.remove("is-fallback");
+        LOADING_VEIL.classList.remove("is-hidden");
+
+        if (!supportsWebGL()) {
+          activateFallback("WebGL is unavailable in this browser");
+          return;
+        }
+
+        if (window.__maplibreJsFailed || typeof window.maplibregl === "undefined") {
+          activateFallback("MapLibre GL 4.7.1 could not be loaded from CDN");
+          return;
+        }
+
+        /* Step 1: Fetch & verify OpenFreeMap Liberty style and vector TileJSON */
+        let rawStyle;
+        let tileJson = null;
+        try {
+          rawStyle = await fetchJsonWithTimeout(STYLE_URL, PROVIDER_TIMEOUT_MS);
+        } catch (err) {
+          const msg = err && err.name === "AbortError"
+            ? "OpenFreeMap style request timed out"
+            : "OpenFreeMap style could not be reached";
+          activateFallback(msg);
+          return;
+        }
+
+        const vectorUrl = rawStyle && rawStyle.sources && rawStyle.sources.openmaptiles && rawStyle.sources.openmaptiles.url;
+        if (vectorUrl) {
+          try {
+            tileJson = await fetchJsonWithTimeout(vectorUrl, PROVIDER_TIMEOUT_MS);
+          } catch (err) {
+            const msg = err && err.name === "AbortError"
+              ? "OpenFreeMap tile metadata timed out"
+              : "OpenFreeMap vector tile server could not be reached";
+            activateFallback(msg);
+            return;
+          }
+        }
+
+        const transformedStyle = transformLibertyStyle(rawStyle, tileJson);
+
+        const initialCamera = state.reducedMotion
+          ? getOverviewCamera()
+          : {
+              center: [-73.97, 40.72],
+              zoom: window.innerWidth <= 640 ? 8.3 : 9,
+              pitch: 0,
+              bearing: 0
+            };
+
+        /* Guard only against style/WebGL initialization stall — never kills a rendered map over a single slow tile */
+        state.styleGuardTimer = setTimeout(() => {
+          if (!state.styleReady && !state.mapRevealed) {
+            activateFallback("3D renderer did not initialize in time");
+          }
+        }, PROVIDER_TIMEOUT_MS);
+
+        let map;
+        try {
+          map = new window.maplibregl.Map({
+            container: MAP_CONTAINER,
+            style: transformedStyle,
+            center: initialCamera.center,
+            zoom: initialCamera.zoom,
+            pitch: initialCamera.pitch,
+            bearing: initialCamera.bearing,
+            maxPitch: 70,
+            minZoom: 8,
+            maxZoom: 17.5,
+            cooperativeGestures: true,
+            antialias: window.innerWidth >= 768,
+            pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+            attributionControl: {compact: true}
+          });
+        } catch (_) {
+          clearTimeout(state.styleGuardTimer);
+          activateFallback("WebGL map context could not be created");
+          return;
+        }
+
+        state.map = map;
+
+        let consecutiveTileErrors = 0;
+        let receivedAnyTile = false;
+
+        map.on("error", e => {
+          if (state.fallbackActive) return;
+          const err = e && e.error;
+          if (err && err.name === "AbortError") return;
+          const msg = String(err ? err.message || err : "");
+          const isNetworkFailure =
+            (err && typeof err.status === "number" && err.status >= 400) ||
+            /failed to fetch|networkerror|err_internet|load failed|cors/i.test(msg);
+
+          /* Only fall back if zero tiles ever loaded AND multiple tile requests hard-failed */
+          if (!receivedAnyTile && !state.mapRevealed && isNetworkFailure) {
+            consecutiveTileErrors++;
+            if (consecutiveTileErrors >= 4) {
+              activateFallback("vector map tiles could not be loaded");
+            }
+          }
+        });
+
+        function onStyleReady() {
+          if (state.styleReady || state.fallbackActive) return;
+          state.styleReady = true;
+          clearTimeout(state.styleGuardTimer);
+
+          addBoroughPillarLayers(map);
+          wireMapInteractions(map);
+
+          /* Reveal as soon as first vector tiles load OR within 1.8s after style is live,
+             so a single slow corner tile never blocks or hides the 3D city */
+          state.revealGraceTimer = setTimeout(() => {
+            if (!state.mapRevealed && !state.fallbackActive) {
+              revealMapAndStartIntro(map);
+            }
+          }, 1800);
+        }
+
+        map.on("style.load", onStyleReady);
+        if (map.isStyleLoaded()) {
+          onStyleReady();
+        }
+
+        map.on("sourcedata", e => {
+          if (state.fallbackActive) return;
+          if (e && e.sourceId === "openmaptiles" && (e.tile || e.isSourceLoaded)) {
+            receivedAnyTile = true;
+            if (state.styleReady && !state.mapRevealed) {
+              revealMapAndStartIntro(map);
+            }
+          }
+        });
+
+        map.once("load", () => {
+          if (state.fallbackActive) return;
+          receivedAnyTile = true;
+          if (!state.styleReady) onStyleReady();
+          revealMapAndStartIntro(map);
+        });
+      }
+
+      /* Wire UI Controls & Keyboard Accessibility */
+      TOGGLE_REQUESTS.addEventListener("click", () => setMetric("requests"));
+      TOGGLE_UNRESOLVED.addEventListener("click", () => setMetric("unresolved"));
+
+      for (const btn of BOROUGH_BUTTONS) {
+        btn.addEventListener("click", () => {
+          const name = btn.dataset.borough;
+          if (state.selectedBorough === name) {
+            resetToOverview();
+          } else {
+            selectBorough(name, true);
+          }
+        });
+
+        btn.addEventListener("focus", () => {
+          if (!state.selectedBorough && !state.fallbackActive) {
+            state.hoveredBorough = btn.dataset.borough;
+            syncPillarSources();
+            showBoroughCard(btn.dataset.borough);
+          }
+        });
+
+        btn.addEventListener("blur", () => {
+          if (!state.selectedBorough && state.hoveredBorough === btn.dataset.borough) {
+            state.hoveredBorough = null;
+            syncPillarSources();
+            hideBoroughCard();
+          }
+        });
+      }
+
+      RESET_VIEW_BTN.addEventListener("click", resetToOverview);
+      CARD_RESET_BTN.addEventListener("click", resetToOverview);
+      CARD_CLOSE_BTN.addEventListener("click", () => {
+        state.selectedBorough = null;
+        state.hoveredBorough = null;
+        updateControlStates();
+        hideBoroughCard();
+        syncPillarSources();
+      });
+      EXPLORE_BTN.addEventListener("click", exploreCitySkyline);
+      FALLBACK_RETRY_BTN.addEventListener("click", () => initMap());
+
+      document.addEventListener("keydown", e => {
+        if (e.key === "Escape" && (state.selectedBorough || CARD_EL.classList.contains("is-visible"))) {
+          resetToOverview();
+        }
+      });
+
+      /* Pause continuous animations when outside viewport or tab hidden */
+      if ("IntersectionObserver" in window) {
+        state.intersectionObserver = new IntersectionObserver(
+          entries => {
+            const entry = entries[0];
+            state.inViewport = Boolean(entry && entry.isIntersecting);
+            if (!state.inViewport) {
+              stopOrbit();
+              stopParticles();
+            } else {
+              if (canRunOrbit()) startOrbit();
+              resumeParticlesIfAllowed();
+            }
+          },
+          {threshold: 0.08}
+        );
+        state.intersectionObserver.observe(HERO_EL);
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        state.tabVisible = !document.hidden;
+        if (!state.tabVisible) {
+          stopOrbit();
+          stopParticles();
+        } else {
+          if (canRunOrbit()) startOrbit();
+          resumeParticlesIfAllowed();
+        }
+      });
+
+      const handleReducedMotionChange = e => {
+        state.reducedMotion = e.matches;
+        if (state.reducedMotion) {
+          stopOrbit();
+          stopParticles();
+          if (state.map && state.mapRevealed) {
+            state.introActive = false;
+            state.introDone = true;
+            state.map.jumpTo(getOverviewCamera());
+            state.currentHeights = computeTargetHeights(state.metric);
+            syncPillarSources();
+          }
+        } else {
+          if (canRunOrbit()) startOrbit();
+          resumeParticlesIfAllowed();
+        }
+      };
+
+      if (typeof reducedMotionQuery.addEventListener === "function") {
+        reducedMotionQuery.addEventListener("change", handleReducedMotionChange);
+      }
+
+      /* Cleanup on page unload */
+      window.addEventListener("pagehide", () => {
+        clearTimeout(state.styleGuardTimer);
+        clearTimeout(state.revealGraceTimer);
+        clearTimeout(state.resumeTimer);
+        cancelAnimationFrame(state.pillarAnimRaf);
+        stopOrbit();
+        stopParticles();
+        if (state.intersectionObserver) state.intersectionObserver.disconnect();
+        if (state.resizeObserver) state.resizeObserver.disconnect();
+      });
+
+      /* Render accessible table & wait for initial paint + MapLibre script load */
+      renderAccessibleTable();
+      renderFallbackList();
+      updateControlStates();
+
+      function bootAfterPaint() {
+        requestAnimationFrame(() => {
+          setTimeout(() => {
+            if (window.__maplibreJsFailed) {
+              activateFallback("MapLibre GL 4.7.1 script failed to load");
+              return;
+            }
+            if (typeof window.maplibregl !== "undefined") {
+              initMap();
+              return;
+            }
+            const scriptEl = document.getElementById("maplibre-js");
+            let started = false;
+            const tryStart = () => {
+              if (started) return;
+              started = true;
+              initMap();
+            };
+            if (scriptEl) {
+              scriptEl.addEventListener("load", tryStart, {once: true});
+              scriptEl.addEventListener("error", () => activateFallback("MapLibre GL 4.7.1 script failed to load"), {once: true});
+            }
+            setTimeout(() => {
+              if (!started) {
+                if (typeof window.maplibregl !== "undefined") tryStart();
+                else activateFallback("MapLibre GL 4.7.1 script timed out");
+              }
+            }, PROVIDER_TIMEOUT_MS);
+          }, 0);
+        });
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", bootAfterPaint, {once: true});
+      } else {
+        bootAfterPaint();
+      }
+    })();
+  </script>
 </body>
 </html>
