@@ -80,3 +80,12 @@ export function elapsedStats(rows) {
     n: times.length,
   };
 }
+
+export function qualityNotes(rows) {
+  const blankClosed = rows.filter(row => !row.closed).length;
+  const badTimes = rows.filter(row => row.badTimes).length;
+  const noBorough = rows.filter(row => !row.borough || row.borough.toUpperCase() === "UNSPECIFIED").length;
+  const days = daily(rows);
+  const flatDays = days.length > 1 && days.every(([, count]) => count === days[0][1]);
+  return {blankClosed, badTimes, noBorough, flatDays};
+}

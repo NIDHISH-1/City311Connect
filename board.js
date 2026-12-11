@@ -1,5 +1,5 @@
 import {readRequests} from "./csv.js";
-import {byBorough, daily, distinct, elapsedStats, prepare} from "./counts.js";
+import {byBorough, daily, distinct, elapsedStats, prepare, qualityNotes} from "./counts.js";
 import {boroughChart, dayChart} from "./charts.js";
 
 const byId = id => document.getElementById(id);
@@ -109,6 +109,41 @@ function render() {
   showTable(visible);
 }
 
+function showQualityNotes(rows) {
+  const container = byId("quality-notes");
+  const {blankClosed, badTimes, noBorough, flatDays} = qualityNotes(rows);
+  const items = [];
+  if (blankClosed > 0) {
+    items.push(numbers.format(blankClosed) + (blankClosed === 1 ? " request" : " requests") +
+      " with a blank Closed Date");
+  }
+  if (badTimes > 0) {
+    items.push(numbers.format(badTimes) + (badTimes === 1 ? " request" : " requests") +
+      " that close before they were created");
+  }
+  if (noBorough > 0) {
+    items.push(numbers.format(noBorough) + (noBorough === 1 ? " request" : " requests") +
+      ' whose Borough is "Unspecified" or blank');
+  }
+  const nodes = [];
+  if (items.length) {
+    const list = document.createElement("ul");
+    for (const text of items) {
+      const li = document.createElement("li");
+      li.textContent = text;
+      list.append(li);
+    }
+    nodes.push(list);
+  }
+  if (flatDays) {
+    const note = document.createElement("p");
+    note.textContent = "Sample covers only the first requests of each day, so daily totals are not comparable.";
+    nodes.push(note);
+  }
+  container.hidden = !nodes.length;
+  container.replaceChildren(...nodes);
+}
+
 function showFile(text, title) {
   requests = prepare(readRequests(text));
 
@@ -117,6 +152,7 @@ function showFile(text, title) {
   selectOptions(problem, distinct(requests, "problem"), "All problems");
   byId("source-name").textContent = title;
   byId("status").textContent = numbers.format(requests.length) + " requests loaded";
+  showQualityNotes(requests);
   render();
 }
 

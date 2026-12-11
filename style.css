@@ -112,6 +112,23 @@ button:disabled {
   margin-block: .75rem 1rem;
   min-height: 1.3em;
 }
+#quality-notes {
+  color: #405b66;
+  background: #f8fbfb;
+  border: 1px solid #cedbdd;
+  border-radius: .5rem;
+  padding: .6rem .85rem;
+  margin-block: -.45rem 1rem;
+  font-size: .88rem;
+  line-height: 1.45;
+}
+#quality-notes ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+#quality-notes ul + p {
+  margin-top: .35rem;
+}
 .totals,
 .charts {
   display: grid;
