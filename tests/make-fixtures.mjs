@@ -190,4 +190,19 @@ writeFixture("bom-lf.csv", "\uFEFF" + normalizedLf);
 writeFixture("header-only.csv", formatCsv([header]));
 writeFixture("empty.csv", "");
 
-console.log("Generated 9 fixture files in tests/fixtures/ from", records.length, "rows.");
+// i. unreadable-and-z.csv: 10 rows with "not a date" Created Date, 5 rows with ISO ...Z timestamps
+const unreadableAndZRows = records.map((r, idx) => {
+  const copy = [...r];
+  if (idx < 10) {
+    copy[col["Created Date"]] = "not a date";
+  } else if (idx < 15) {
+    copy[col["Created Date"]] = toIsoDate(copy[col["Created Date"]]) + "Z";
+    if (copy[col["Closed Date"]].trim()) {
+      copy[col["Closed Date"]] = toIsoDate(copy[col["Closed Date"]]) + "Z";
+    }
+  }
+  return copy;
+});
+writeFixture("unreadable-and-z.csv", formatCsv([header, ...unreadableAndZRows]));
+
+console.log("Generated 10 fixture files in tests/fixtures/ from", records.length, "rows.");

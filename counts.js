@@ -14,7 +14,7 @@ function clock(year, month, day, hours, minutes, seconds) {
 }
 
 function timestamp(text) {
-  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?$/.exec(text);
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?Z?)?$/.exec(text);
   if (iso) return clock(...iso.slice(1).map(part => Number(part || 0)));
 
   const parts = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([AP]M))?)?$/i.exec(text);
@@ -117,9 +117,16 @@ export function qualityNotes(rows) {
   const badTimes = rows.filter(row => row.badTimes).length;
   const noBorough = rows.filter(row => !row.borough || row.borough.toUpperCase() === "UNSPECIFIED").length;
   const statusMismatch = rows.filter(row => row.statusMismatch).length;
+  const unreadableCreated = rows.filter(row => row.createdStamp === null).length;
+  const unreadableClosed = rows.filter(row =>
+    Boolean((row.closed || "").trim()) && row.closedStamp === null,
+  ).length;
   const days = daily(rows);
   const flatDays = days.length > 1 && days.every(([, count]) => count === days[0][1]);
-  return {blankClosed, badTimes, noBorough, statusMismatch, flatDays};
+  return {
+    blankClosed, badTimes, noBorough, statusMismatch,
+    unreadableCreated, unreadableClosed, flatDays,
+  };
 }
 
 export function reviewGroups(rows, groupBy = "agency") {

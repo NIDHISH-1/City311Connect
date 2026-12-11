@@ -129,7 +129,15 @@ check("header-only.csv and empty.csv", () => {
   assert.deepEqual(headerRows, []);
   assert.equal(asOf(headerRows), null);
   const q = qualityNotes(headerRows);
-  assert.deepEqual(q, {blankClosed: 0, badTimes: 0, noBorough: 0, statusMismatch: 0, flatDays: false});
+  assert.deepEqual(q, {
+    blankClosed: 0,
+    badTimes: 0,
+    noBorough: 0,
+    statusMismatch: 0,
+    unreadableCreated: 0,
+    unreadableClosed: 0,
+    flatDays: false,
+  });
   const r = reviewGroups(headerRows, "agency");
   assert.deepEqual(r, {groups: [], smallGroups: 0});
 
@@ -142,6 +150,38 @@ check("header-only.csv and empty.csv", () => {
   assert.ok(caught, "expected empty.csv to throw");
   assert.match(caught.message, /empty/i);
   return `headerOnlyRows=0, emptyError="${caught.message}"`;
+});
+
+check("unreadable-and-z.csv", () => {
+  const rows = loadPrepared("unreadable-and-z.csv");
+  assert.equal(rows.length, 8000);
+  const quality = qualityNotes(rows);
+  assert.equal(quality.unreadableCreated, 10);
+  assert.equal(quality.unreadableClosed, 0);
+  for (let i = 0; i < 10; i++) {
+    assert.equal(rows[i].createdStamp, null);
+    assert.equal(rows[i].day, "");
+    assert.equal(rows[i].elapsed, null);
+  }
+  for (let i = 10; i < 15; i++) {
+    assert.equal(rows[i].createdStamp, sampleRows[i].createdStamp);
+    assert.equal(rows[i].closedStamp, sampleRows[i].closedStamp);
+    assert.equal(rows[i].day, sampleRows[i].day);
+  }
+  assert.doesNotThrow(() => reviewGroups(rows, "agency"));
+  assert.doesNotThrow(() => byBorough(rows));
+  assert.doesNotThrow(() => elapsedStats(rows));
+
+  const offsetAndBad = prepare(readRequests([
+    "Unique Key,Created Date,Closed Date,Agency,Problem,Borough,Status",
+    "1,2026-08-05T00:12:03+05:30,not a date,NYPD,Noise,BROOKLYN,Closed",
+    "2,2026-08-05T00:12:03.000Z,2026-08-05T01:12:03+05:30,NYPD,Noise,BROOKLYN,Closed",
+  ].join("\n")));
+  const offsetQuality = qualityNotes(offsetAndBad);
+  assert.equal(offsetQuality.unreadableCreated, 1);
+  assert.equal(offsetQuality.unreadableClosed, 2);
+  assert.equal(offsetAndBad[1].createdStamp, Date.UTC(2026, 7, 5, 0, 12, 3));
+  return `rows=${rows.length}, unreadableCreated=${quality.unreadableCreated}, zRowsMatched=5, offsetRejected=true`;
 });
 
 if (failures > 0) {

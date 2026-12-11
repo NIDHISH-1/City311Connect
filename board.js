@@ -452,11 +452,22 @@ function render() {
 
 function showQualityNotes(rows) {
   const container = byId("quality-notes");
-  const {blankClosed, badTimes, noBorough, statusMismatch, flatDays} = qualityNotes(rows);
+  const {
+    blankClosed, badTimes, noBorough, statusMismatch,
+    unreadableCreated, unreadableClosed, flatDays,
+  } = qualityNotes(rows);
   const items = [];
   if (blankClosed > 0) {
     items.push(numbers.format(blankClosed) + (blankClosed === 1 ? " request" : " requests") +
       " with a blank Closed Date");
+  }
+  if (unreadableCreated > 0) {
+    items.push(numbers.format(unreadableCreated) + (unreadableCreated === 1 ? " request" : " requests") +
+      " with a blank or unreadable Created Date (excluded from day charts, ages, and close-time stats)");
+  }
+  if (unreadableClosed > 0) {
+    items.push(numbers.format(unreadableClosed) + (unreadableClosed === 1 ? " request" : " requests") +
+      " with an unreadable Closed Date (excluded from close-time stats)");
   }
   if (badTimes > 0) {
     items.push(numbers.format(badTimes) + (badTimes === 1 ? " request" : " requests") +
@@ -543,6 +554,14 @@ function showLimits(rows) {
   const notes = [];
   if (facts.asOf !== null) notes.push("latest timestamp is " + asOfDates.format(facts.asOf));
   if (facts.quality.blankClosed > 0) notes.push(numbers.format(facts.quality.blankClosed) + " blank closed dates");
+  if (facts.quality.unreadableCreated > 0) {
+    notes.push(numbers.format(facts.quality.unreadableCreated) +
+      " blank/unreadable created dates (excluded from day charts, ages, and close-time stats)");
+  }
+  if (facts.quality.unreadableClosed > 0) {
+    notes.push(numbers.format(facts.quality.unreadableClosed) +
+      " unreadable closed dates (excluded from close-time stats)");
+  }
   if (facts.quality.badTimes > 0) notes.push(numbers.format(facts.quality.badTimes) + " negative close times");
   if (facts.quality.statusMismatch > 0) notes.push(numbers.format(facts.quality.statusMismatch) + " status/date mismatches");
   if (facts.quality.noBorough > 0) notes.push(numbers.format(facts.quality.noBorough) + " unspecified boroughs");

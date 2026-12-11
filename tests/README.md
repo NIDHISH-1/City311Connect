@@ -19,6 +19,7 @@ node tests/make-fixtures.mjs
 - `bom-lf.csv`: Sample file encoded with a leading UTF-8 BOM and LF (`\n`) line endings.
 - `header-only.csv`: Header row only (zero data rows).
 - `empty.csv`: Zero-byte file to verify empty-file error handling.
+- `unreadable-and-z.csv`: First 10 rows have `"not a date"` as `Created Date`, and rows 10–14 use ISO timestamps ending in `Z`.
 
 ## Running all tests
 
