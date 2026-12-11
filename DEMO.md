@@ -25,7 +25,7 @@
    Select **NYPD** in **Compare within**: the `NYPD share` column hides and every borough shows NYPD-only counts (`BROOKLYN 1,418`, `QUEENS 1,279`, `BRONX 1,054`, `MANHATTAN 698`, `STATEN ISLAND 100`, `UNSPECIFIED 1` tagged `small sample`).
 
 6. **Changes worth checking (0:38–0:46)**
-   Aug 30 (Sun) has about 3× the requests of the other days in the same `12:00 AM–4:33 AM` window (`2,000` vs. `647` Tue Aug 4, `677` Wed Aug 12, `728` Fri Aug 21), mostly noise complaints (`Noise - Residential`: `695` vs. `119.3` avg, `5.8×`; `Noise - Street/Sidewalk`: `586` vs. `66.3` avg, `8.8×`; `Noise - Commercial`: `127` vs. `13.0` avg, `9.8×`; `Noise - Vehicle`: `61` vs. `15.0` avg, `4.1×`); this sample cannot say why. Clicking `Aug 30 (Sun) · Noise - Residential` focuses the **Request log** on those `695` requests.
+   Aug 30 (Sun) has about 3× the requests of the other days in the same `12:00 AM–4:33 AM` window (`2,000` vs. `647` Tue Aug 4, `677` Wed Aug 12, `728` Fri Aug 21), mostly noise complaints (`Noise - Residential`: `695` vs. `119.3` avg, `5.8×`; `Noise - Street/Sidewalk`: `586` vs. `66.3` avg, `8.8×`; `Noise - Commercial`: `127` vs. `13.0` avg, `9.8×`; `Noise - Vehicle`: `61` vs. `15.0` avg, `4.1×`, tagged `lead, not a finding`); this sample cannot say why. Even when filtering by Borough or Problem, the `12:00 AM–4:33 AM` window stays fixed to the whole file. Clicking `Aug 30 (Sun) · Noise - Residential` focuses the **Request log** on those `695` requests.
 
 7. **The limits section (0:46–0:53)**
    Expand/point to **What this can and can't tell you**: `4` days (`Aug 4, 12, 21, 30`), `2,000` requests each, `Aug 4 (12:00 AM–8:40 AM)`, `Aug 12 (12:00 AM–8:51 AM)`, `Aug 21 (12:00 AM–8:38 AM)`, `Aug 30 (12:00 AM–4:33 AM)`, fixed caveats, and **Next steps**.
@@ -53,7 +53,7 @@
    The sample only captures the first `2,000` early-morning requests on `4` days in August 2026 (`12:00 AM–8:51 AM`), has no population or staff-capacity denominator, and **Compare within** only adjusts for **agency** (not problem mix within an agency, though you can combine it with the **Problem** dropdown). Close-time stats exclude `257` blank closed dates and `11` rows with `Closed Date < Created Date`.
 
 6. **Why is the day chart different now?**
-   Each sampled day is capped at `2,000` requests, so plotting full-file daily totals just shows four equal `2,000`-row bars (`flatDays`). Cutting every day to the earliest end time shared across all sampled days (`12:00 AM–4:33 AM`) makes the day counts (`647`, `677`, `728`, `2,000`) comparable.
+   Each sampled day is capped at `2,000` requests, so plotting full-file daily totals just shows four equal `2,000`-row bars (`flatDays`). Cutting every day to the earliest end time shared across the whole file (`12:00 AM–4:33 AM`) makes the day counts (`647`, `677`, `728`, `2,000`) comparable, and keeps the window fixed under Borough or Problem filters.
 
 7. **Why is there no login or role-based access control?**
    This is a static, client-side tool whose CSV stays in the browser with no backend or database; authentication and access control belong to the hosting layer if deployed behind one.
