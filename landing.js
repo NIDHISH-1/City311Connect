@@ -1,5 +1,6 @@
 import {readRequests} from "./csv.js";
-import {asOf, elapsedStats, prepare, reviewGroups} from "./counts.js";
+import {asOf, boroughCompare, elapsedStats, prepare, reviewGroups} from "./counts.js";
+import {buildBoroughPillars, formatPillarSummary} from "./landing-map.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const numbers = new Intl.NumberFormat("en-US");
@@ -10,6 +11,7 @@ const shortAsOfFormatter = new Intl.DateTimeFormat("en-US", {
   month: "short", day: "numeric", timeZone: "UTC",
 });
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const finePointer = window.matchMedia("(pointer: fine)").matches;
 
 // Stylized NYC borough marker positions (illustrative layout; sample extract has no lat/lng)
 const MARKERS = [
@@ -58,12 +60,33 @@ const PULSE_SIGNALS = [
   "Signal check · Queens & Brooklyn top sample volume",
 ];
 
+let latestBoroughStats = null;
+let heroVisible = true;
+let map3dController = null;
+const particleLoops = [];
+
 function svgEl(tag, attrs = {}) {
   const el = document.createElementNS(SVG_NS, tag);
   for (const [key, value] of Object.entries(attrs)) {
     el.setAttribute(key, String(value));
   }
   return el;
+}
+
+function isHeroAnimActive() {
+  return !reducedMotion && heroVisible && !document.hidden;
+}
+
+function syncAnimationStates() {
+  const running = isHeroAnimActive();
+  const stage = document.getElementById("hero-stage");
+  if (stage) stage.classList.toggle("is-paused", !running);
+  for (const loop of particleLoops) {
+    loop.sync(running);
+  }
+  if (map3dController) {
+    map3dController.sync(running);
+  }
 }
 
 function initNav() {
@@ -107,24 +130,11 @@ function curvedPath(a, b, bend) {
   return `M ${a.x} ${a.y} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${b.x} ${b.y}`;
 }
 
-export function initCityMap() {
+function buildSignalVisuals({connLayer, particleLayer, markerLayer, interactiveMarkers = true, onHover, onLeave}) {
+  if (!connLayer || !particleLayer || !markerLayer) return;
   const markerMap = new Map(MARKERS.map(m => [m.id, m]));
-  const connLayer = document.getElementById("map-connections");
-  const particleLayer = document.getElementById("map-particles");
-  const markerLayer = document.getElementById("map-markers");
-  const tooltip = document.getElementById("map-tooltip");
-  const tipStatus = document.getElementById("tooltip-status");
-  const tipTitle = document.getElementById("tooltip-title");
-  const tipMeta = document.getElementById("tooltip-meta");
-  const viewport = document.getElementById("map-viewport");
-  const activityEl = document.getElementById("activity-pulse");
-  const boroughShapes = new Map(
-    [...document.querySelectorAll(".borough-shape")].map(el => [el.dataset.borough, el]),
-  );
-
-  if (!connLayer || !markerLayer || !particleLayer) return;
-
   const pathEntries = [];
+
   CONNECTIONS.forEach(([fromId, toId, bend], idx) => {
     const from = markerMap.get(fromId);
     const to = markerMap.get(toId);
@@ -153,6 +163,125 @@ export function initCityMap() {
       });
     }
   });
+
+  MARKERS.forEach((marker, idx) => {
+    const attrs = {
+      class: `marker-group marker-${marker.status}`,
+    };
+    if (interactiveMarkers) {
+      attrs.tabindex = "0";
+      attrs.role = "button";
+      attrs["aria-label"] = `${marker.category} in ${marker.borough} (${marker.agency}), ${marker.statusText}`;
+    }
+    const group = svgEl("g", attrs);
+    group.style.animationDelay = `${0.35 + idx * 0.07}s`;
+
+    const hit = svgEl("circle", {class: "marker-hit", cx: marker.x, cy: marker.y, r: 15});
+    const halo = svgEl("circle", {
+      class: "marker-halo",
+      cx: marker.x,
+      cy: marker.y,
+      r: marker.status === "amber" ? 9.5 : 8,
+    });
+    halo.style.animationDelay = `${(idx % 5) * 0.45}s`;
+
+    group.appendChild(hit);
+    group.appendChild(halo);
+
+    if (marker.status === "amber" || idx % 3 === 0) {
+      const ripple = svgEl("circle", {
+        class: "marker-ripple",
+        cx: marker.x,
+        cy: marker.y,
+        r: marker.status === "amber" ? 6 : 5,
+      });
+      ripple.style.animationDelay = `${(idx % 6) * 0.55}s`;
+      group.appendChild(ripple);
+    }
+
+    const core = svgEl("circle", {
+      class: "marker-core",
+      cx: marker.x,
+      cy: marker.y,
+      r: marker.status === "amber" ? 5.2 : 4.2,
+    });
+    group.appendChild(core);
+
+    if (interactiveMarkers && onHover && onLeave) {
+      group.addEventListener("mouseenter", () => onHover(marker, group));
+      group.addEventListener("focus", () => onHover(marker, group));
+      group.addEventListener("mouseleave", onLeave);
+      group.addEventListener("blur", onLeave);
+      group.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onHover(marker, group);
+        }
+      });
+    }
+
+    markerLayer.appendChild(group);
+  });
+
+  if (!reducedMotion && pathEntries.length) {
+    const lengths = pathEntries.map(entry => {
+      try {
+        return entry.path.getTotalLength();
+      } catch {
+        return 100;
+      }
+    });
+    let rafId = null;
+    let startTime = null;
+    let pausedAt = 0;
+
+    const tick = now => {
+      if (!isHeroAnimActive()) {
+        rafId = null;
+        return;
+      }
+      if (startTime === null) startTime = now - pausedAt;
+      const elapsedSec = (now - startTime) / 1000;
+      pausedAt = now - startTime;
+      for (let i = 0; i < pathEntries.length; i++) {
+        const entry = pathEntries[i];
+        const t = (entry.offset + elapsedSec * entry.speed) % 1;
+        const pt = entry.path.getPointAtLength(t * lengths[i]);
+        entry.dot.setAttribute("cx", pt.x.toFixed(1));
+        entry.dot.setAttribute("cy", pt.y.toFixed(1));
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const sync = running => {
+      if (running && rafId === null) {
+        startTime = null;
+        rafId = window.requestAnimationFrame(tick);
+      } else if (!running && rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
+    particleLoops.push({sync});
+    if (isHeroAnimActive()) {
+      rafId = window.requestAnimationFrame(tick);
+    }
+  }
+}
+
+export function initCityMap() {
+  const connLayer = document.getElementById("map-connections");
+  const particleLayer = document.getElementById("map-particles");
+  const markerLayer = document.getElementById("map-markers");
+  const tooltip = document.getElementById("map-tooltip");
+  const tipStatus = document.getElementById("tooltip-status");
+  const tipTitle = document.getElementById("tooltip-title");
+  const tipMeta = document.getElementById("tooltip-meta");
+  const viewport = document.getElementById("map-viewport");
+  const activityEl = document.getElementById("activity-pulse");
+  const boroughShapes = new Map(
+    [...document.querySelectorAll(".borough-shape")].map(el => [el.dataset.borough, el]),
+  );
 
   let activeMarker = null;
   const showTooltip = (marker, group) => {
@@ -193,109 +322,416 @@ export function initCityMap() {
     }
   };
 
-  MARKERS.forEach((marker, idx) => {
-    const group = svgEl("g", {
-      class: `marker-group marker-${marker.status}`,
-      tabindex: "0",
-      role: "button",
-      "aria-label": `${marker.category} in ${marker.borough} (${marker.agency}), ${marker.statusText}`,
-    });
-    group.style.animationDelay = `${0.35 + idx * 0.07}s`;
-
-    const hit = svgEl("circle", {class: "marker-hit", cx: marker.x, cy: marker.y, r: 15});
-    const halo = svgEl("circle", {
-      class: "marker-halo",
-      cx: marker.x,
-      cy: marker.y,
-      r: marker.status === "amber" ? 9.5 : 8,
-    });
-    halo.style.animationDelay = `${(idx % 5) * 0.45}s`;
-
-    group.appendChild(hit);
-    group.appendChild(halo);
-
-    if (marker.status === "amber" || idx % 3 === 0) {
-      const ripple = svgEl("circle", {
-        class: "marker-ripple",
-        cx: marker.x,
-        cy: marker.y,
-        r: marker.status === "amber" ? 6 : 5,
-      });
-      ripple.style.animationDelay = `${(idx % 6) * 0.55}s`;
-      group.appendChild(ripple);
-    }
-
-    const core = svgEl("circle", {
-      class: "marker-core",
-      cx: marker.x,
-      cy: marker.y,
-      r: marker.status === "amber" ? 5.2 : 4.2,
-    });
-    group.appendChild(core);
-
-    group.addEventListener("mouseenter", () => showTooltip(marker, group));
-    group.addEventListener("focus", () => showTooltip(marker, group));
-    group.addEventListener("mouseleave", hideTooltip);
-    group.addEventListener("blur", hideTooltip);
-    group.addEventListener("keydown", event => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        showTooltip(marker, group);
-      }
-    });
-
-    markerLayer.appendChild(group);
+  buildSignalVisuals({
+    connLayer,
+    particleLayer,
+    markerLayer,
+    interactiveMarkers: true,
+    onHover: showTooltip,
+    onLeave: hideTooltip,
   });
 
   if (viewport) {
     viewport.addEventListener("mouseleave", hideTooltip);
   }
 
-  if (!reducedMotion && pathEntries.length) {
-    let startTime = null;
-    const lengths = pathEntries.map(entry => entry.path.getTotalLength());
-    const tick = now => {
-      if (startTime === null) startTime = now;
-      const elapsedSec = (now - startTime) / 1000;
-      for (let i = 0; i < pathEntries.length; i++) {
-        const entry = pathEntries[i];
-        const t = (entry.offset + elapsedSec * entry.speed) % 1;
-        const pt = entry.path.getPointAtLength(t * lengths[i]);
-        entry.dot.setAttribute("cx", pt.x.toFixed(1));
-        entry.dot.setAttribute("cy", pt.y.toFixed(1));
-      }
-      window.requestAnimationFrame(tick);
-    };
-    window.requestAnimationFrame(tick);
-  }
-
   if (activityEl) {
     let signalIndex = 0;
     window.setInterval(() => {
+      if (!isHeroAnimActive()) return;
       signalIndex = (signalIndex + 1) % PULSE_SIGNALS.length;
       activityEl.textContent = PULSE_SIGNALS[signalIndex];
     }, 4200);
   }
 }
 
+function init3DMap() {
+  const frame = document.getElementById("map-frame");
+  const wrap = document.getElementById("map3d-wrap");
+  const scene = document.getElementById("map3d-scene");
+  const pillarsLayer = document.getElementById("map3d-pillars");
+  const tooltip = document.getElementById("map3d-tooltip");
+  const tipStatus = document.getElementById("tooltip3d-status");
+  const tipTitle = document.getElementById("tooltip3d-title");
+  const tipMeta = document.getElementById("tooltip3d-meta");
+  const tipSubmeta = document.getElementById("tooltip3d-submeta");
+  const srTbody = document.getElementById("map-sr-tbody");
+  const modeLabel = document.getElementById("map-mode-label");
+
+  const btnUnresolved = document.getElementById("metric-unresolved");
+  const btnTotal = document.getElementById("metric-total");
+  const btnSatellite = document.getElementById("view-satellite");
+
+  if (!frame || !wrap || !scene || !pillarsLayer) return null;
+
+  const supports3D = typeof CSS !== "undefined" && CSS.supports?.("transform-style", "preserve-3d");
+  if (!supports3D) {
+    frame.classList.add("is-3d-fallback");
+    return null;
+  }
+
+  buildSignalVisuals({
+    connLayer: document.getElementById("map3d-connections"),
+    particleLayer: document.getElementById("map3d-particles"),
+    markerLayer: document.getElementById("map3d-markers"),
+    interactiveMarkers: false,
+  });
+
+  const liftLayers = new Map(
+    [...scene.querySelectorAll(".borough-lift")].map(el => [el.dataset.borough, el]),
+  );
+  const hitGroups = new Map(
+    [...scene.querySelectorAll(".borough-hit")].map(el => [el.dataset.borough, el]),
+  );
+
+  let currentMetric = "unresolved";
+  let currentPillars = [];
+  let activeBorough = null;
+  let openedBy = null;
+  const pillarNodes = new Map();
+
+  const renderSrTable = pillars => {
+    if (!srTbody) return;
+    while (srTbody.firstChild) srTbody.removeChild(srTbody.firstChild);
+    for (const p of pillars) {
+      const tr = document.createElement("tr");
+      for (const value of [p.label, numbers.format(p.total), numbers.format(p.unresolved), p.pctText]) {
+        const td = document.createElement("td");
+        td.textContent = value;
+        tr.appendChild(td);
+      }
+      srTbody.appendChild(tr);
+    }
+  };
+
+  const clearSelection = () => {
+    activeBorough = null;
+    openedBy = null;
+    for (const el of liftLayers.values()) el.classList.remove("is-active");
+    for (const spot of pillarNodes.values()) spot.classList.remove("is-active");
+    if (tooltip) tooltip.hidden = true;
+  };
+
+  const activateBorough = (borough, mode = openedBy) => {
+    const entry = currentPillars.find(p => p.borough === borough);
+    if (!entry) return;
+    activeBorough = borough;
+    openedBy = mode;
+
+    for (const [key, el] of liftLayers.entries()) {
+      el.classList.toggle("is-active", key === borough);
+    }
+    for (const [key, spot] of pillarNodes.entries()) {
+      spot.classList.toggle("is-active", key === borough);
+    }
+
+    if (tooltip) {
+      tipStatus.textContent = currentMetric === "total" ? "REQUEST VOLUME" : "UNRESOLVED SHARE";
+      tipStatus.className = "tooltip-status " + (currentMetric === "total" ? "status-cyan" : "status-amber");
+      tipTitle.textContent = entry.label;
+      tipMeta.textContent = `${numbers.format(entry.total)} requests · ${numbers.format(entry.unresolved)} unresolved`;
+      tipSubmeta.textContent = `${entry.pctText} unresolved (borough total)`;
+
+      const leftPct = Math.max(28, Math.min(72, entry.xPct));
+      const topPct = Math.max(20, Math.min(72, entry.yPct - 8));
+      tooltip.style.left = leftPct + "%";
+      tooltip.style.top = topPct + "%";
+      tooltip.style.transform = "translate(-50%, -100%)";
+      tooltip.hidden = false;
+    }
+  };
+
+  let pointerDownInScene = false;
+  wrap.addEventListener("pointerdown", () => {
+    pointerDownInScene = true;
+  });
+
+  const handleTap = borough => {
+    pointerDownInScene = false;
+    if (activeBorough === borough && openedBy === "tap") {
+      clearSelection();
+    } else {
+      activateBorough(borough, "tap");
+    }
+  };
+
+  for (const [borough, hit] of hitGroups.entries()) {
+    hit.addEventListener("mouseenter", () => {
+      if (finePointer && openedBy !== "tap") activateBorough(borough, "hover");
+    });
+    hit.addEventListener("focus", () => {
+      if (!pointerDownInScene) activateBorough(borough, "focus");
+    });
+    hit.addEventListener("mouseleave", () => {
+      if (finePointer && openedBy === "hover") clearSelection();
+    });
+    hit.addEventListener("blur", () => {
+      if (openedBy === "focus") clearSelection();
+    });
+    hit.addEventListener("click", event => {
+      event.stopPropagation();
+      handleTap(borough);
+    });
+    hit.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        handleTap(borough);
+      } else if (event.key === "Escape") {
+        clearSelection();
+      }
+    });
+  }
+
+  wrap.addEventListener("click", event => {
+    pointerDownInScene = false;
+    if (!event.target.closest(".borough-hit") && !event.target.closest(".pillar-body")) {
+      clearSelection();
+    }
+  });
+
+  const renderPillars = boroughStats => {
+    if (boroughStats) latestBoroughStats = boroughStats;
+    if (!latestBoroughStats) return;
+
+    const pillars = buildBoroughPillars(latestBoroughStats, currentMetric, {
+      minHeight: 24,
+      maxHeight: 148,
+    });
+    if (!pillars.length) {
+      frame.classList.add("is-3d-fallback");
+      return;
+    }
+    frame.classList.remove("is-3d-fallback");
+    wrap.dataset.metric = currentMetric;
+    currentPillars = pillars;
+
+    scene.setAttribute("aria-label", formatPillarSummary(pillars, currentMetric));
+    renderSrTable(pillars);
+
+    for (const p of pillars) {
+      const hit = hitGroups.get(p.borough);
+      if (hit) {
+        hit.setAttribute(
+          "aria-label",
+          `${p.label}: ${numbers.format(p.total)} requests, ${numbers.format(p.unresolved)} unresolved, ${p.pctText} unresolved`,
+        );
+      }
+
+      let spot = pillarNodes.get(p.borough);
+      if (!spot) {
+        spot = document.createElement("div");
+        spot.className = "pillar-spot";
+        spot.dataset.borough = p.borough;
+        spot.style.left = `${p.xPct}%`;
+        spot.style.top = `${p.yPct}%`;
+
+        const billboard = document.createElement("div");
+        billboard.className = "pillar-billboard";
+
+        const body = document.createElement("div");
+        body.className = "pillar-body";
+
+        const ring = document.createElement("span");
+        ring.className = "pillar-base-ring";
+
+        const bar = document.createElement("span");
+        bar.className = "pillar-bar";
+
+        const cap = document.createElement("span");
+        cap.className = "pillar-cap";
+
+        const code = document.createElement("span");
+        code.className = "pillar-cap-code";
+        code.textContent = p.shortLabel;
+
+        const valEl = document.createElement("span");
+        valEl.className = "pillar-cap-val";
+
+        cap.append(code, valEl);
+        body.append(ring, bar, cap);
+        billboard.appendChild(body);
+        spot.appendChild(billboard);
+
+        body.addEventListener("mouseenter", () => {
+          if (finePointer && openedBy !== "tap") activateBorough(p.borough, "hover");
+        });
+        body.addEventListener("mouseleave", () => {
+          if (finePointer && openedBy === "hover") clearSelection();
+        });
+        body.addEventListener("click", event => {
+          event.stopPropagation();
+          handleTap(p.borough);
+        });
+
+        pillarsLayer.appendChild(spot);
+        pillarNodes.set(p.borough, spot);
+      }
+
+      const scale = Math.max(0.12, p.heightPx / 148).toFixed(3);
+      const body = spot.querySelector(".pillar-body");
+      const valEl = spot.querySelector(".pillar-cap-val");
+      body.style.setProperty("--h-scale", scale);
+      body.style.setProperty("--pillar-h", `${p.heightPx}px`);
+      valEl.textContent = numbers.format(p.value);
+    }
+
+    if (activeBorough) activateBorough(activeBorough);
+  };
+
+  if (btnUnresolved && btnTotal) {
+    const setMetric = metric => {
+      currentMetric = metric;
+      btnUnresolved.classList.toggle("is-active", metric === "unresolved");
+      btnUnresolved.setAttribute("aria-pressed", String(metric === "unresolved"));
+      btnTotal.classList.toggle("is-active", metric === "total");
+      btnTotal.setAttribute("aria-pressed", String(metric === "total"));
+      renderPillars();
+    };
+    btnUnresolved.addEventListener("click", () => setMetric("unresolved"));
+    btnTotal.addEventListener("click", () => setMetric("total"));
+  }
+
+  if (btnSatellite) {
+    btnSatellite.addEventListener("click", () => {
+      const isSat = frame.classList.toggle("is-satellite");
+      btnSatellite.classList.toggle("is-active", isSat);
+      btnSatellite.setAttribute("aria-pressed", String(isSat));
+      if (modeLabel) {
+        modeLabel.textContent = isSat ? "NYC DIGITAL TWIN · 3D SATELLITE" : "NYC DIGITAL TWIN · 3D TACTICAL";
+      }
+    });
+  }
+
+  // Pointer tilt (+/- 8 deg via rAF, ease back on leave) or touch auto-drift
+  let curTiltX = 0;
+  let curTiltZ = 0;
+  let targetTiltX = 0;
+  let targetTiltZ = 0;
+  let tiltRafId = null;
+
+  const applyTilt = (tx, tz) => {
+    scene.style.setProperty("--tilt-x", `${tx.toFixed(2)}deg`);
+    scene.style.setProperty("--tilt-z", `${tz.toFixed(2)}deg`);
+  };
+
+  const stepPointerLerp = () => {
+    if (reducedMotion || !isHeroAnimActive()) {
+      tiltRafId = null;
+      return;
+    }
+    curTiltX += (targetTiltX - curTiltX) * 0.16;
+    curTiltZ += (targetTiltZ - curTiltZ) * 0.16;
+    applyTilt(curTiltX, curTiltZ);
+
+    if (Math.abs(targetTiltX - curTiltX) > 0.03 || Math.abs(targetTiltZ - curTiltZ) > 0.03) {
+      tiltRafId = window.requestAnimationFrame(stepPointerLerp);
+    } else {
+      curTiltX = targetTiltX;
+      curTiltZ = targetTiltZ;
+      applyTilt(curTiltX, curTiltZ);
+      tiltRafId = null;
+    }
+  };
+
+  const stepTouchDrift = now => {
+    if (reducedMotion || finePointer || !isHeroAnimActive()) {
+      tiltRafId = null;
+      return;
+    }
+    const sec = now / 1000;
+    applyTilt(Math.sin(sec * 0.65) * 2.8, Math.cos(sec * 0.45) * 3.5);
+    tiltRafId = window.requestAnimationFrame(stepTouchDrift);
+  };
+
+  if (!reducedMotion) {
+    if (finePointer) {
+      wrap.addEventListener("pointermove", event => {
+        if (!isHeroAnimActive()) return;
+        const rect = wrap.getBoundingClientRect();
+        const nx = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
+        const ny = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
+        targetTiltX = Math.max(-8, Math.min(8, -ny * 8));
+        targetTiltZ = Math.max(-8, Math.min(8, nx * 8));
+        if (tiltRafId === null) {
+          tiltRafId = window.requestAnimationFrame(stepPointerLerp);
+        }
+      });
+
+      wrap.addEventListener("pointerleave", () => {
+        targetTiltX = 0;
+        targetTiltZ = 0;
+        if (!reducedMotion && isHeroAnimActive() && tiltRafId === null) {
+          tiltRafId = window.requestAnimationFrame(stepPointerLerp);
+        }
+      });
+    } else if (isHeroAnimActive()) {
+      tiltRafId = window.requestAnimationFrame(stepTouchDrift);
+    }
+  }
+
+  const sync = running => {
+    if (reducedMotion) return;
+    if (!finePointer) {
+      if (running && tiltRafId === null) {
+        tiltRafId = window.requestAnimationFrame(stepTouchDrift);
+      } else if (!running && tiltRafId !== null) {
+        window.cancelAnimationFrame(tiltRafId);
+        tiltRafId = null;
+      }
+    } else if (!running && tiltRafId !== null) {
+      window.cancelAnimationFrame(tiltRafId);
+      tiltRafId = null;
+    }
+  };
+
+  return {renderPillars, sync};
+}
+
 function initParallax() {
-  if (reducedMotion || !window.matchMedia("(pointer: fine)").matches) return;
+  if (reducedMotion || !finePointer) return;
   const stage = document.getElementById("hero-stage");
   const hero = document.getElementById("hero");
   if (!stage || !hero) return;
 
+  let rafPending = false;
+  let lastNx = 0;
+  let lastNy = 0;
+
   hero.addEventListener("pointermove", event => {
+    if (!isHeroAnimActive()) return;
     const rect = hero.getBoundingClientRect();
-    const nx = (event.clientX - rect.left) / rect.width - 0.5;
-    const ny = (event.clientY - rect.top) / rect.height - 0.5;
-    stage.style.setProperty("--px", (nx * 14).toFixed(2) + "px");
-    stage.style.setProperty("--py", (ny * 10).toFixed(2) + "px");
+    lastNx = (event.clientX - rect.left) / rect.width - 0.5;
+    lastNy = (event.clientY - rect.top) / rect.height - 0.5;
+    if (!rafPending) {
+      rafPending = true;
+      window.requestAnimationFrame(() => {
+        rafPending = false;
+        stage.style.setProperty("--px", (lastNx * 14).toFixed(2) + "px");
+        stage.style.setProperty("--py", (lastNy * 10).toFixed(2) + "px");
+      });
+    }
   });
 
   hero.addEventListener("pointerleave", () => {
     stage.style.setProperty("--px", "0px");
     stage.style.setProperty("--py", "0px");
   });
+}
+
+function initVisibilityPause() {
+  const hero = document.getElementById("hero");
+  if (hero && "IntersectionObserver" in window) {
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        heroVisible = entry.isIntersecting;
+      }
+      syncAnimationStates();
+    }, {threshold: 0.05});
+    observer.observe(hero);
+  }
+
+  document.addEventListener("visibilitychange", syncAnimationStates);
+  syncAnimationStates();
 }
 
 function initScrollReveals() {
@@ -317,12 +753,19 @@ function initScrollReveals() {
 }
 
 export async function hydrateSampleStats() {
+  const frame = document.getElementById("map-frame");
   try {
     const res = await fetch("data/requests.csv");
-    if (!res.ok) return;
+    if (!res.ok) {
+      if (frame && document.getElementById("map3d-wrap")) frame.classList.add("is-3d-fallback");
+      return;
+    }
     const text = await res.text();
     const rows = prepare(readRequests(text));
-    if (!rows.length) return;
+    if (!rows.length) {
+      if (frame && document.getElementById("map3d-wrap")) frame.classList.add("is-3d-fallback");
+      return;
+    }
 
     const total = rows.length;
     const openCount = rows.filter(r => r.unresolved).length;
@@ -366,15 +809,23 @@ export async function hydrateSampleStats() {
     if (latest !== null) {
       set("about-asof", asOfFormatter.format(latest));
     }
+
+    if (map3dController) {
+      map3dController.renderPillars(boroughCompare(rows));
+    }
   } catch {
-    // Keep pre-rendered verified sample statistics if fetch is unavailable.
+    if (frame && document.getElementById("map3d-wrap")) {
+      frame.classList.add("is-3d-fallback");
+    }
   }
 }
 
 if (document.getElementById("hero")) {
   initNav();
+  map3dController = init3DMap();
   initCityMap();
   initParallax();
+  initVisibilityPause();
   initScrollReveals();
   hydrateSampleStats();
 }

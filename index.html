@@ -93,44 +93,235 @@
         <div class="hero-stage" id="hero-stage">
           <div class="map-aura" aria-hidden="true"></div>
 
-          <div class="map-frame" id="map-frame">
+          <svg class="nyc-shared-defs" width="0" height="0" aria-hidden="true">
+            <defs>
+              <radialGradient id="radarGlow" cx="50%" cy="46%" r="52%">
+                <stop offset="0%" stop-color="rgba(34,211,238,0.22)"/>
+                <stop offset="55%" stop-color="rgba(37,99,235,0.08)"/>
+                <stop offset="100%" stop-color="rgba(4,8,18,0)"/>
+              </radialGradient>
+              <linearGradient id="landFill" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="rgba(18,38,72,0.88)"/>
+                <stop offset="100%" stop-color="rgba(9,19,38,0.92)"/>
+              </linearGradient>
+              <radialGradient id="satOceanGrad" cx="48%" cy="46%" r="62%">
+                <stop offset="0%" stop-color="#071a33"/>
+                <stop offset="55%" stop-color="#041024"/>
+                <stop offset="100%" stop-color="#020814"/>
+              </radialGradient>
+              <linearGradient id="satLandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#17385f"/>
+                <stop offset="52%" stop-color="#112b4b"/>
+                <stop offset="100%" stop-color="#0c1f38"/>
+              </linearGradient>
+              <linearGradient id="satLandActiveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#1f4f82"/>
+                <stop offset="55%" stop-color="#173e68"/>
+                <stop offset="100%" stop-color="#102b4b"/>
+              </linearGradient>
+              <linearGradient id="linkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.85"/>
+                <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.35"/>
+              </linearGradient>
+              <pattern id="streetGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+                <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(56,189,248,0.09)" stroke-width="0.7"/>
+              </pattern>
+              <pattern id="satUrbanBlocks" width="14" height="14" patternUnits="userSpaceOnUse">
+                <rect width="14" height="14" fill="none" stroke="rgba(125,211,252,0.08)" stroke-width="0.55"/>
+                <rect x="2" y="2" width="4" height="4" fill="rgba(56,189,248,0.07)"/>
+                <rect x="8" y="3" width="3" height="3" fill="rgba(186,230,253,0.05)"/>
+                <rect x="3" y="8" width="4" height="3" fill="rgba(56,189,248,0.06)"/>
+                <rect x="9" y="9" width="3" height="3" fill="rgba(245,158,11,0.045)"/>
+              </pattern>
+              <filter id="glowSoft" x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="3.2" result="blur"/>
+                <feMerge>
+                  <feMergeNode in="blur"/>
+                  <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+              </filter>
+              <path id="path-bronx" d="M 315 58 L 352 44 L 410 38 L 465 56 L 492 98 L 478 134 L 444 152 L 395 162 L 348 160 L 325 142 L 308 102 Z"/>
+              <path id="path-manhattan" d="M 255 150 L 296 76 L 312 82 L 318 140 L 296 196 L 274 265 L 254 316 L 234 328 L 214 314 L 222 268 L 242 204 Z"/>
+              <path id="path-queens" d="M 316 184 L 382 172 L 456 170 L 538 190 L 575 232 L 568 292 L 535 338 L 478 358 L 418 354 L 380 330 L 346 286 L 314 252 L 306 218 Z"/>
+              <path id="path-brooklyn" d="M 268 310 L 314 266 L 368 298 L 396 346 L 412 396 L 378 448 L 316 462 L 266 446 L 236 410 L 240 362 Z"/>
+              <path id="path-staten-island" d="M 76 418 L 122 392 L 172 398 L 194 426 L 182 470 L 138 516 L 92 532 L 62 508 L 62 458 Z"/>
+            </defs>
+          </svg>
+
+          <div class="map-frame has-3d-map is-satellite" id="map-frame">
             <div class="map-topbar">
               <div class="map-badge">
                 <span class="status-led" aria-hidden="true"></span>
-                <span>NYC DIGITAL TWIN · SIMULATED VISUALIZATION</span>
+                <span id="map-mode-label">NYC DIGITAL TWIN · 3D SATELLITE</span>
               </div>
-              <span class="map-disclaimer">Illustrative borough layout · No GPS coords in sample</span>
+              <div class="map-controls" id="map-controls">
+                <div class="map-toggle-group" role="group" aria-label="Pillar metric">
+                  <button type="button" class="map-toggle-btn is-active" id="metric-unresolved" aria-pressed="true">Unresolved</button>
+                  <button type="button" class="map-toggle-btn" id="metric-total" aria-pressed="false">Requests</button>
+                </div>
+                <button type="button" class="map-toggle-btn is-active" id="view-satellite" aria-pressed="true">Satellite</button>
+              </div>
             </div>
 
+            <div class="map3d-wrap" id="map3d-wrap">
+              <div class="map3d-perspective" id="map3d-perspective">
+                <div class="map3d-scene" id="map3d-scene" role="img" aria-label="Floating 3D satellite map of New York City boroughs showing NYC 311 sample requests and unresolved totals by borough.">
+                  <div class="map3d-shadow" aria-hidden="true"></div>
+                  <div class="map3d-float" id="map3d-float">
+                    <div class="map3d-stage" id="map3d-stage">
+                      <!-- Stacked 3D extrusion slabs (0, 6, 12, 18px) reusing shared SVG path definitions -->
+                      <div class="map3d-layer map3d-layer--z0" aria-hidden="true">
+                        <svg viewBox="0 0 640 560" class="map3d-layer-svg">
+                          <use href="#path-bronx"/>
+                          <use href="#path-manhattan"/>
+                          <use href="#path-queens"/>
+                          <use href="#path-brooklyn"/>
+                          <use href="#path-staten-island"/>
+                        </svg>
+                      </div>
+                      <div class="map3d-layer map3d-layer--z1" aria-hidden="true">
+                        <svg viewBox="0 0 640 560" class="map3d-layer-svg">
+                          <use href="#path-bronx"/>
+                          <use href="#path-manhattan"/>
+                          <use href="#path-queens"/>
+                          <use href="#path-brooklyn"/>
+                          <use href="#path-staten-island"/>
+                        </svg>
+                      </div>
+                      <div class="map3d-layer map3d-layer--z2" aria-hidden="true">
+                        <svg viewBox="0 0 640 560" class="map3d-layer-svg">
+                          <use href="#path-bronx"/>
+                          <use href="#path-manhattan"/>
+                          <use href="#path-queens"/>
+                          <use href="#path-brooklyn"/>
+                          <use href="#path-staten-island"/>
+                        </svg>
+                      </div>
+                      <div class="map3d-layer map3d-layer--z3" aria-hidden="true">
+                        <svg viewBox="0 0 640 560" class="map3d-layer-svg">
+                          <use href="#path-bronx"/>
+                          <use href="#path-manhattan"/>
+                          <use href="#path-queens"/>
+                          <use href="#path-brooklyn"/>
+                          <use href="#path-staten-island"/>
+                        </svg>
+                      </div>
+
+                      <!-- Top 3D surface layer at Z = 24px: satellite water/terrain, interactive borough lifts, signal overlay, and billboarded pillars -->
+                      <div class="map3d-layer map3d-layer--top" id="map3d-top-layer">
+                        <svg class="map3d-layer-svg map3d-base-svg" viewBox="0 0 640 560" aria-hidden="true">
+                          <rect class="sat-ocean-rect" x="0" y="0" width="640" height="560" rx="18" fill="url(#satOceanGrad)"/>
+                          <rect x="0" y="0" width="640" height="560" rx="18" fill="url(#radarGlow)"/>
+                          <rect x="0" y="0" width="640" height="560" rx="18" fill="url(#streetGrid)"/>
+                          <g class="sat-bathymetry" fill="none" stroke="rgba(56,189,248,0.12)" stroke-width="0.9">
+                            <path d="M 38 355 Q 155 340 240 290 T 308 150"/>
+                            <path d="M 192 492 Q 250 455 245 352 T 318 176"/>
+                            <path d="M 412 465 Q 505 425 572 340"/>
+                          </g>
+                          <g class="topo-rings" fill="none" stroke="rgba(56,189,248,0.12)" stroke-dasharray="4 6">
+                            <circle cx="320" cy="276" r="115"/>
+                            <circle cx="320" cy="276" r="190"/>
+                            <circle cx="320" cy="276" r="265"/>
+                          </g>
+                          <g class="sat-bridges" fill="none" stroke="rgba(125,211,252,0.34)" stroke-width="1.3" stroke-linecap="round">
+                            <path d="M 254 302 L 278 318"/>
+                            <path d="M 272 262 L 318 242"/>
+                            <path d="M 294 140 L 316 120"/>
+                            <path d="M 358 158 L 352 182"/>
+                            <path d="M 188 432 L 244 410"/>
+                          </g>
+                        </svg>
+
+                        <div class="borough-lift" data-borough="BRONX">
+                          <svg class="map3d-layer-svg" viewBox="0 0 640 560">
+                            <use class="borough-top-fill" href="#path-bronx"/>
+                            <use class="borough-sat-tex" href="#path-bronx"/>
+                            <ellipse class="sat-greenbelt" cx="426" cy="96" rx="22" ry="15"/>
+                            <path class="borough-streets-line" d="M 332 94 L 468 108 M 368 56 L 396 150"/>
+                            <use class="borough-top-outline" href="#path-bronx"/>
+                            <g class="borough-hit" data-borough="BRONX" tabindex="0" role="button" aria-label="Bronx: 1,651 requests, 24 unresolved (1.5% unresolved)">
+                              <use class="borough-hit-use" href="#path-bronx"/>
+                            </g>
+                          </svg>
+                        </div>
+
+                        <div class="borough-lift" data-borough="MANHATTAN">
+                          <svg class="map3d-layer-svg" viewBox="0 0 640 560">
+                            <use class="borough-top-fill" href="#path-manhattan"/>
+                            <use class="borough-sat-tex" href="#path-manhattan"/>
+                            <path class="sat-greenbelt-path" d="M 272 162 L 284 166 L 272 204 L 260 200 Z"/>
+                            <path class="borough-streets-line" d="M 244 298 L 288 122 M 228 286 L 272 262 M 244 236 L 294 214"/>
+                            <use class="borough-top-outline" href="#path-manhattan"/>
+                            <g class="borough-hit" data-borough="MANHATTAN" tabindex="0" role="button" aria-label="Manhattan: 1,460 requests, 40 unresolved (2.7% unresolved)">
+                              <use class="borough-hit-use" href="#path-manhattan"/>
+                            </g>
+                          </svg>
+                        </div>
+
+                        <div class="borough-lift" data-borough="QUEENS">
+                          <svg class="map3d-layer-svg" viewBox="0 0 640 560">
+                            <use class="borough-top-fill" href="#path-queens"/>
+                            <use class="borough-sat-tex" href="#path-queens"/>
+                            <ellipse class="sat-greenbelt" cx="464" cy="242" rx="24" ry="14"/>
+                            <path class="borough-streets-line" d="M 328 214 L 548 228 M 356 266 L 542 292 M 412 180 L 444 344"/>
+                            <use class="borough-top-outline" href="#path-queens"/>
+                            <g class="borough-hit" data-borough="QUEENS" tabindex="0" role="button" aria-label="Queens: 2,129 requests, 115 unresolved (5.4% unresolved)">
+                              <use class="borough-hit-use" href="#path-queens"/>
+                            </g>
+                          </svg>
+                        </div>
+
+                        <div class="borough-lift" data-borough="BROOKLYN">
+                          <svg class="map3d-layer-svg" viewBox="0 0 640 560">
+                            <use class="borough-top-fill" href="#path-brooklyn"/>
+                            <use class="borough-sat-tex" href="#path-brooklyn"/>
+                            <ellipse class="sat-greenbelt" cx="326" cy="364" rx="18" ry="14"/>
+                            <path class="borough-streets-line" d="M 254 348 L 386 356 M 248 398 L 394 406 M 306 284 L 336 448"/>
+                            <use class="borough-top-outline" href="#path-brooklyn"/>
+                            <g class="borough-hit" data-borough="BROOKLYN" tabindex="0" role="button" aria-label="Brooklyn: 2,485 requests, 101 unresolved (4.1% unresolved)">
+                              <use class="borough-hit-use" href="#path-brooklyn"/>
+                            </g>
+                          </svg>
+                        </div>
+
+                        <div class="borough-lift" data-borough="STATEN ISLAND">
+                          <svg class="map3d-layer-svg" viewBox="0 0 640 560">
+                            <use class="borough-top-fill" href="#path-staten-island"/>
+                            <use class="borough-sat-tex" href="#path-staten-island"/>
+                            <ellipse class="sat-greenbelt" cx="128" cy="456" rx="22" ry="18"/>
+                            <path class="borough-streets-line" d="M 80 448 L 178 438 M 118 402 L 138 512"/>
+                            <use class="borough-top-outline" href="#path-staten-island"/>
+                            <g class="borough-hit" data-borough="STATEN ISLAND" tabindex="0" role="button" aria-label="Staten Island: 271 requests, 16 unresolved (5.9% unresolved)">
+                              <use class="borough-hit-use" href="#path-staten-island"/>
+                            </g>
+                          </svg>
+                        </div>
+
+                        <svg class="map3d-layer-svg map3d-signals-svg" viewBox="0 0 640 560" aria-hidden="true">
+                          <g class="map-connections" id="map3d-connections"></g>
+                          <g class="map-particles" id="map3d-particles"></g>
+                          <g class="map-markers" id="map3d-markers"></g>
+                        </svg>
+
+                        <div class="map3d-pillars" id="map3d-pillars"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="map-tooltip map3d-tooltip" id="map3d-tooltip" role="status" aria-live="polite" hidden>
+                <div class="tooltip-status" id="tooltip3d-status"></div>
+                <div class="tooltip-title" id="tooltip3d-title"></div>
+                <div class="tooltip-meta" id="tooltip3d-meta"></div>
+                <div class="tooltip-submeta" id="tooltip3d-submeta"></div>
+              </div>
+            </div>
+
+            <!-- Flat fallback viewport shown when 3D transforms are unsupported or CSV load fails -->
             <div class="map-viewport" id="map-viewport">
               <div class="scan-sweep" aria-hidden="true"></div>
               <svg class="nyc-svg" id="nyc-svg" viewBox="0 0 640 560" role="img" aria-label="Stylized animated digital map of New York City boroughs showing simulated service request markers and connections">
-                <defs>
-                  <radialGradient id="radarGlow" cx="50%" cy="46%" r="52%">
-                    <stop offset="0%" stop-color="rgba(34,211,238,0.22)"/>
-                    <stop offset="55%" stop-color="rgba(37,99,235,0.08)"/>
-                    <stop offset="100%" stop-color="rgba(4,8,18,0)"/>
-                  </radialGradient>
-                  <linearGradient id="landFill" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="rgba(18,38,72,0.88)"/>
-                    <stop offset="100%" stop-color="rgba(9,19,38,0.92)"/>
-                  </linearGradient>
-                  <linearGradient id="linkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.85"/>
-                    <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.35"/>
-                  </linearGradient>
-                  <pattern id="streetGrid" width="24" height="24" patternUnits="userSpaceOnUse">
-                    <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(56,189,248,0.08)" stroke-width="0.7"/>
-                  </pattern>
-                  <filter id="glowSoft" x="-40%" y="-40%" width="180%" height="180%">
-                    <feGaussianBlur stdDeviation="3.2" result="blur"/>
-                    <feMerge>
-                      <feMergeNode in="blur"/>
-                      <feMergeNode in="SourceGraphic"/>
-                    </feMerge>
-                  </filter>
-                </defs>
-
                 <rect x="0" y="0" width="640" height="560" fill="url(#radarGlow)"/>
                 <rect x="0" y="0" width="640" height="560" fill="url(#streetGrid)"/>
 
@@ -141,16 +332,11 @@
                 </g>
 
                 <g class="boroughs">
-                  <!-- Bronx -->
-                  <path class="borough-shape" data-borough="BRONX" d="M 315 58 L 352 44 L 410 38 L 465 56 L 492 98 L 478 134 L 444 152 L 395 162 L 348 160 L 325 142 L 308 102 Z"/>
-                  <!-- Manhattan -->
-                  <path class="borough-shape" data-borough="MANHATTAN" d="M 255 150 L 296 76 L 312 82 L 318 140 L 296 196 L 274 265 L 254 316 L 234 328 L 214 314 L 222 268 L 242 204 Z"/>
-                  <!-- Queens -->
-                  <path class="borough-shape" data-borough="QUEENS" d="M 316 184 L 382 172 L 456 170 L 538 190 L 575 232 L 568 292 L 535 338 L 478 358 L 418 354 L 380 330 L 346 286 L 314 252 L 306 218 Z"/>
-                  <!-- Brooklyn -->
-                  <path class="borough-shape" data-borough="BROOKLYN" d="M 268 310 L 314 266 L 368 298 L 396 346 L 412 396 L 378 448 L 316 462 L 266 446 L 236 410 L 240 362 Z"/>
-                  <!-- Staten Island -->
-                  <path class="borough-shape" data-borough="STATEN ISLAND" d="M 76 418 L 122 392 L 172 398 L 194 426 L 182 470 L 138 516 L 92 532 L 62 508 L 62 458 Z"/>
+                  <use class="borough-shape" data-borough="BRONX" href="#path-bronx"/>
+                  <use class="borough-shape" data-borough="MANHATTAN" href="#path-manhattan"/>
+                  <use class="borough-shape" data-borough="QUEENS" href="#path-queens"/>
+                  <use class="borough-shape" data-borough="BROOKLYN" href="#path-brooklyn"/>
+                  <use class="borough-shape" data-borough="STATEN ISLAND" href="#path-staten-island"/>
                 </g>
 
                 <g class="borough-streets" fill="none" stroke="rgba(125,211,252,0.14)" stroke-width="0.9">
@@ -182,14 +368,37 @@
             </div>
 
             <div class="map-bottombar">
-              <div class="map-legend" aria-label="Marker status legend">
-                <span><i class="dot dot-cyan"></i>General request</span>
-                <span><i class="dot dot-amber"></i>Attention needed</span>
-                <span><i class="dot dot-green"></i>Resolved</span>
+              <div class="map-legend" aria-label="Map legend">
+                <span><i class="dot dot-cyan"></i>General request / Pillar</span>
+                <span><i class="dot dot-amber"></i>Attention / Unresolved</span>
+                <span><i class="dot dot-green"></i>Resolved / Greenbelt</span>
               </div>
-              <div class="activity-pulse" id="activity-pulse">Signal simulation active · Hover marker to inspect</div>
+              <div class="activity-pulse" id="activity-pulse">Signal simulation active · Focus or hover borough</div>
             </div>
+
+            <table class="sr-only" id="map-sr-table">
+              <caption>NYC 311 sample requests and unresolved totals by borough</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Borough</th>
+                  <th scope="col">Requests</th>
+                  <th scope="col">Unresolved</th>
+                  <th scope="col">% unresolved</th>
+                </tr>
+              </thead>
+              <tbody id="map-sr-tbody">
+                <tr><td>Brooklyn</td><td>2,485</td><td>101</td><td>4.1%</td></tr>
+                <tr><td>Queens</td><td>2,129</td><td>115</td><td>5.4%</td></tr>
+                <tr><td>Bronx</td><td>1,651</td><td>24</td><td>1.5%</td></tr>
+                <tr><td>Manhattan</td><td>1,460</td><td>40</td><td>2.7%</td></tr>
+                <tr><td>Staten Island</td><td>271</td><td>16</td><td>5.9%</td></tr>
+              </tbody>
+            </table>
           </div>
+
+          <p class="map-honesty-caption" id="map-honesty-caption">
+            The sample extract has no coordinates, so pillars sit at borough centres and represent borough totals, not individual request locations.
+          </p>
 
           <aside class="float-card card-requests" style="--float-delay:0s">
             <span class="card-kicker">SERVICE REQUESTS</span>
