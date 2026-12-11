@@ -98,11 +98,21 @@
     <section class="panel request-panel" id="request-panel">
       <div class="table-heading">
         <h2>Request log</h2>
-        <span id="page-label"></span>
+        <div class="table-actions">
+          <span id="page-label"></span>
+          <button id="download-csv" type="button" disabled>Download CSV</button>
+        </div>
       </div>
       <div id="focus-banner" class="focus-banner" tabindex="-1" hidden>
         <span id="focus-text"></span>
         <button id="clear-focus" type="button">Clear</button>
+      </div>
+      <div id="handoff-box" class="handoff-box" hidden>
+        <p id="handoff-text"></p>
+        <div class="handoff-actions">
+          <button id="copy-handoff" type="button">Copy</button>
+          <span id="copy-status" class="review-note" role="status"></span>
+        </div>
       </div>
       <div class="table-scroll" tabindex="0" aria-label="Request log table">
         <table>

@@ -1,4 +1,8 @@
 const hour = 3600000;
+const usNumbers = new Intl.NumberFormat("en-US");
+const utcDates = new Intl.DateTimeFormat("en-US", {
+  month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+});
 
 function clock(year, month, day, hours, minutes, seconds) {
   const value = new Date(Date.UTC(year, month - 1, day, hours, minutes, seconds));
@@ -277,4 +281,65 @@ export function focusRows(rows, filters = {}, focus = null) {
     }
     return true;
   });
+}
+
+function csvCell(value) {
+  let text = value === null || value === undefined ? "" : String(value);
+  if (/^[=+\-@]/.test(text)) text = "'" + text;
+  if (/[",\r\n]/.test(text)) text = '"' + text.replace(/"/g, '""') + '"';
+  return text;
+}
+
+export function toCsv(rows, fileAsOf = null) {
+  const header = [
+    "Unique Key", "Created Date", "Closed Date", "Agency",
+    "Problem", "Borough", "Status", "Age (days)",
+  ];
+  const lines = [header.map(csvCell).join(",")];
+  for (const row of rows) {
+    let age = "";
+    if (row.unresolved) {
+      let hours = row.ageHours;
+      if (!Number.isFinite(hours) && Number.isFinite(fileAsOf) && Number.isFinite(row.createdStamp) &&
+          fileAsOf >= row.createdStamp) {
+        hours = (fileAsOf - row.createdStamp) / hour;
+      }
+      if (Number.isFinite(hours)) age = (hours / 24).toFixed(1);
+    }
+    const cells = [
+      row.id ?? "",
+      row.created ?? "",
+      row.closed ?? "",
+      row.agency ?? "",
+      row.problem ?? "",
+      row.borough ?? "",
+      row.status ?? "",
+      age,
+    ];
+    lines.push(cells.map(csvCell).join(","));
+  }
+  return lines.join("\r\n");
+}
+
+export function handoffText(group, context = {}) {
+  const labelParts = [group.agency];
+  if (group.problem) labelParts.push(group.problem);
+  if (context?.borough) labelParts.push(context.borough);
+  const share = Number.isFinite(group.share)
+    ? group.share
+    : group.total ? group.unresolved / group.total : 0;
+  const pct = (share * 100).toFixed(1) + "%";
+  const latest = Number.isFinite(context?.asOf) ? context.asOf : null;
+  const asOfClause = latest !== null
+    ? " as of " + utcDates.format(latest) + " (latest date in file)"
+    : "";
+  const dayCount = Number.isFinite(context?.dayCount)
+    ? context.dayCount
+    : Array.isArray(context?.rows) ? daily(context.rows).length : 0;
+  return labelParts.join(" · ") + ": " +
+    usNumbers.format(group.unresolved) + " of " + usNumbers.format(group.total) +
+    " requests (" + pct + ") unresolved" + asOfClause +
+    ". Based on the first requests of " + usNumbers.format(dayCount) +
+    (dayCount === 1 ? " sampled day" : " sampled days") +
+    "; not adjusted for population or full-day volume. Source: NYC Open Data 311.";
 }

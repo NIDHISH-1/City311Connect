@@ -1,5 +1,5 @@
 import {readRequests} from "./csv.js";
-import {asOf, boroughCompare, byBorough, daily, distinct, elapsedStats, focusRows, prepare, qualityNotes, reviewGroups, sampleFacts} from "./counts.js";
+import {asOf, boroughCompare, byBorough, daily, distinct, elapsedStats, focusRows, handoffText, prepare, qualityNotes, reviewGroups, sampleFacts, toCsv} from "./counts.js";
 import {boroughChart, dayChart} from "./charts.js";
 
 const byId = id => document.getElementById(id);
@@ -18,7 +18,9 @@ const reviewSort = byId("review-sort");
 const compareAgency = byId("compare-agency");
 const upload = byId("upload");
 let requests = [];
+let currentLogRows = [];
 let focus = null;
+let copyTimer = null;
 let currentPage = 0;
 let loadVersion = 0;
 let sortField = "createdStamp";
@@ -378,11 +380,15 @@ function showBoroughCompare(problemRows) {
   }
 }
 
-function showFocusBanner(count) {
+function showFocusBanner(count, boroughRows) {
   const banner = byId("focus-banner");
+  const handoffBox = byId("handoff-box");
   if (!focus) {
     banner.hidden = true;
     byId("focus-text").textContent = "";
+    handoffBox.hidden = true;
+    byId("handoff-text").textContent = "";
+    byId("copy-status").textContent = "";
     return;
   }
   const parts = [focus.agency];
@@ -391,6 +397,25 @@ function showFocusBanner(count) {
   banner.hidden = false;
   byId("focus-text").textContent = "Showing " + numbers.format(count) +
     (count === 1 ? " unresolved request" : " unresolved requests") + ": " + parts.join(" · ");
+
+  const matched = boroughRows.filter(row =>
+    row.agency === focus.agency && (focus.problem === null || row.problem === focus.problem),
+  );
+  const total = matched.length;
+  const unresolved = matched.filter(row => row.unresolved).length;
+  const group = {
+    agency: focus.agency,
+    problem: focus.problem,
+    total,
+    unresolved,
+    share: total ? unresolved / total : 0,
+  };
+  handoffBox.hidden = false;
+  byId("handoff-text").textContent = handoffText(group, {
+    borough: borough.value || null,
+    asOf: asOf(requests),
+    dayCount: distinct(requests, "day").length,
+  });
 }
 
 function clearFocus() {
@@ -406,7 +431,7 @@ function render() {
   const boroughRows = focusRows(requests, {borough: borough.value}, null);
   const problemRows = focusRows(requests, {problem: problem.value}, null);
   const visible = focusRows(requests, filters, null);
-  const logRows = focusRows(requests, filters, focus);
+  currentLogRows = focusRows(requests, filters, focus);
   byId("count").textContent = numbers.format(visible.length);
   const stats = elapsedStats(visible);
   byId("elapsed").textContent = stats ? hoursText(stats.median) : "—";
@@ -417,8 +442,9 @@ function render() {
   showBoroughCompare(problemRows);
   boroughChart(byId("borough-chart"), byBorough(visible));
   dayChart(byId("day-chart"), daily(visible));
-  showFocusBanner(logRows.length);
-  showTable(logRows);
+  showFocusBanner(currentLogRows.length, boroughRows);
+  byId("download-csv").disabled = currentLogRows.length === 0;
+  showTable(currentLogRows);
 }
 
 function showQualityNotes(rows) {
@@ -555,6 +581,66 @@ byId("filters").addEventListener("reset", event => {
 byId("clear-focus").addEventListener("click", () => {
   clearFocus();
   newView();
+});
+byId("download-csv").addEventListener("click", () => {
+  if (!currentLogRows.length) return;
+  const latest = asOf(requests);
+  const datePart = latest !== null ? new Date(latest).toISOString().slice(0, 10) : "unknown";
+  const agencyPart = focus?.agency
+    ? focus.agency.toLowerCase().replace(/[^a-z0-9_-]+/g, "-")
+    : "all";
+  const sorted = [...currentLogRows].sort(compareRows);
+  const blob = new Blob([toCsv(sorted, latest)], {type: "text/csv;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "city311-" + agencyPart + "-" + datePart + ".csv";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+});
+byId("copy-handoff").addEventListener("click", async () => {
+  const text = byId("handoff-text").textContent;
+  if (!text) return;
+  const button = byId("copy-handoff");
+  const statusEl = byId("copy-status");
+  let copied = false;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    }
+  } catch {
+    copied = false;
+  }
+  if (!copied) {
+    try {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.append(area);
+      area.select();
+      copied = document.execCommand("copy");
+      area.remove();
+    } catch {
+      copied = false;
+    }
+  }
+  if (copyTimer) clearTimeout(copyTimer);
+  if (copied) {
+    statusEl.textContent = "";
+    button.textContent = "Copied";
+    copyTimer = setTimeout(() => {
+      button.textContent = "Copy";
+      copyTimer = null;
+    }, 2000);
+  } else {
+    button.textContent = "Copy";
+    statusEl.textContent = "Copy failed; select the text and copy manually.";
+  }
 });
 borough.addEventListener("change", newView);
 problem.addEventListener("change", newView);

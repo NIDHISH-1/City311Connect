@@ -310,6 +310,16 @@ svg {
   color: #405b66;
   font-size: .86rem;
 }
+.table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+}
+.table-actions button {
+  min-height: 2.1rem;
+  padding-inline: .75rem;
+}
 .focus-banner {
   display: flex;
   flex-wrap: wrap;
@@ -327,9 +337,32 @@ svg {
   outline: 3px solid #318e99;
   outline-offset: 2px;
 }
-.focus-banner button {
+.focus-banner button,
+.handoff-actions button {
   min-height: 2.1rem;
   padding-inline: .7rem;
+}
+.handoff-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  margin-bottom: .75rem;
+  padding: .55rem .75rem;
+  background: #f8fbfb;
+  border: 1px solid #cedbdd;
+  border-radius: .35rem;
+  font-size: .88rem;
+  color: #2f4954;
+}
+.handoff-box p {
+  flex: 1 1 20rem;
+}
+.handoff-actions {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
 }
 .table-scroll {
   overflow-x: auto;
