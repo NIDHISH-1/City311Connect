@@ -526,20 +526,25 @@ export function shiftBriefing(rows, context = {}) {
       ? "Top desks to review (min 20 requests): none, no unresolved requests among desks with at least 20 requests in this view."
       : "Top desks to review (min 20 requests): none with at least 20 requests.";
 
+  const sampledDays = daily(rows).map(([day]) => day);
   const topChange = changeCandidates(rows, {top: 1, window: win, filters: {borough, problem}})[0];
   const lines = [header, deskLine];
   if (topChange) {
     const dayDate = new Date(Date.parse(topChange.day + "T00:00:00Z"));
     const dayLabel = utcShortDay.format(dayDate) + " (" + topChange.weekday + ")";
+    const otherWeekdays = sampledDays.filter(day => day !== topChange.day).map(dayWeekday);
+    const otherClause = " One day vs " + otherWeekdays.length + " other sampled " +
+      (otherWeekdays.length === 1 ? "day" : "days") +
+      " (" + otherWeekdays.join(", ") + "); cause unknown.";
     const leadTag = topChange.lead ? " (lead, not a finding)" : "";
     lines.push(
       "Change worth checking: " + topChange.problem + " on " + dayLabel + " — " +
       usNumbers.format(topChange.count) + " vs " + usNumbers.format(Math.round(topChange.baseline)) +
-      " avg on other days in " + topChange.windowLabel + "." + leadTag,
+      " avg on other days in " + topChange.windowLabel + "." + otherClause + leadTag,
     );
   }
 
-  const dayCount = Number.isFinite(context?.dayCount) ? context.dayCount : daily(rows).length;
+  const dayCount = Number.isFinite(context?.dayCount) ? context.dayCount : sampledDays.length;
   const winLabel = context?.windowLabel ?? win?.label ?? null;
   const windowPart = winLabel ? ", " + winLabel + " window" : "";
   lines.push(
