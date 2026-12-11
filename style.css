@@ -175,11 +175,83 @@ button:disabled {
   margin-top: .6rem;
 }
 #review-first th,
-#review-first td.num {
+#review-first td.num,
+#borough-compare th,
+#borough-compare td.num {
   white-space: nowrap;
 }
-#review-first td.num {
+#review-first td.num,
+#borough-compare td.num {
   font-variant-numeric: tabular-nums;
+}
+#borough-compare {
+  margin-bottom: .8rem;
+}
+#borough-compare tbody tr {
+  cursor: pointer;
+}
+#borough-compare tbody tr:hover td {
+  background: #edf6f7;
+}
+#borough-compare tbody tr.active-borough td {
+  background: #e2f2f3;
+}
+#borough-compare tbody tr.small-sample {
+  color: #6b7f87;
+}
+#borough-compare tbody tr.small-sample .share-fill {
+  background: #a4b5bc;
+}
+.row-link {
+  border: 0;
+  background: transparent;
+  padding: .15rem .25rem;
+  min-height: 2rem;
+  font-weight: 600;
+  color: inherit;
+  text-align: left;
+}
+.row-link:hover {
+  background: transparent;
+  text-decoration: underline;
+}
+.tag {
+  display: inline-block;
+  margin-left: .45rem;
+  padding: .1rem .4rem;
+  border-radius: .25rem;
+  border: 1px solid #c5d3d8;
+  background: #f1f5f6;
+  color: #4f646d;
+  font-size: .76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.share-cell {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-width: 9rem;
+}
+.share-track {
+  flex: 1 1 5.5rem;
+  height: .65rem;
+  background: #e6eff1;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.share-fill {
+  display: block;
+  height: 100%;
+  background: #348784;
+  border-radius: 999px;
+}
+.share-value {
+  min-width: 3.1rem;
+  font-variant-numeric: tabular-nums;
+}
+#compare-note {
+  margin-top: .65rem;
 }
 .totals article,
 .panel {

@@ -168,3 +168,52 @@ export function reviewGroups(rows, groupBy = "agency") {
   );
   return {groups, smallGroups};
 }
+
+export function boroughCompare(rows, {agency = null} = {}) {
+  const selectedAgency = agency ? String(agency).trim().toUpperCase() : null;
+  const filtered = selectedAgency
+    ? rows.filter(row => (row.agency || "").trim().toUpperCase() === selectedAgency)
+    : rows;
+
+  const buckets = new Map();
+  for (const row of filtered) {
+    const borough = (row.borough || "").trim().toUpperCase() || "UNSPECIFIED";
+    let bucket = buckets.get(borough);
+    if (!bucket) {
+      bucket = {borough, rows: [], unresolved: 0, nypd: 0};
+      buckets.set(borough, bucket);
+    }
+    bucket.rows.push(row);
+    if (row.unresolved) bucket.unresolved++;
+    if ((row.agency || "").trim().toUpperCase() === "NYPD") bucket.nypd++;
+  }
+
+  const entries = [];
+  for (const bucket of buckets.values()) {
+    const total = bucket.rows.length;
+    const stats = elapsedStats(bucket.rows);
+    entries.push({
+      borough: bucket.borough,
+      total,
+      unresolved: bucket.unresolved,
+      shareUnresolved: bucket.unresolved / total,
+      closedN: stats ? stats.n : 0,
+      medianCloseHours: stats ? stats.median : null,
+      p90CloseHours: stats ? stats.p90 : null,
+      nypdShare: selectedAgency ? null : bucket.nypd / total,
+      smallSample: total < 20,
+    });
+  }
+
+  entries.sort((a, b) => {
+    if (a.smallSample !== b.smallSample) return a.smallSample ? 1 : -1;
+    if (!a.smallSample) {
+      return b.shareUnresolved - a.shareUnresolved ||
+        b.unresolved - a.unresolved ||
+        b.total - a.total ||
+        a.borough.localeCompare(b.borough);
+    }
+    return b.total - a.total || a.borough.localeCompare(b.borough);
+  });
+  return entries;
+}

@@ -64,6 +64,26 @@
       <p id="review-small" class="review-note" hidden></p>
       <p id="review-caveat" class="review-note" hidden></p>
     </section>
+    <section class="panel" id="borough-compare">
+      <div class="review-header">
+        <div>
+          <h2>Compare boroughs</h2>
+          <p class="review-note">Minimum 20 requests to rank. Respects Problem filter; ignores Borough filter. Click a borough to filter.</p>
+        </div>
+        <div class="review-controls">
+          <label>Compare within
+            <select id="compare-agency"></select>
+          </label>
+        </div>
+      </div>
+      <div class="table-scroll" tabindex="0" aria-label="Compare boroughs table">
+        <table>
+          <thead id="compare-head"></thead>
+          <tbody id="compare-rows"></tbody>
+        </table>
+      </div>
+      <p id="compare-note" class="review-note" hidden></p>
+    </section>
     <div class="charts">
       <section class="panel">
         <h2>Requests by borough</h2>

@@ -1,5 +1,5 @@
 import {readRequests} from "./csv.js";
-import {asOf, byBorough, daily, distinct, elapsedStats, prepare, qualityNotes, reviewGroups} from "./counts.js";
+import {asOf, boroughCompare, byBorough, daily, distinct, elapsedStats, prepare, qualityNotes, reviewGroups} from "./counts.js";
 import {boroughChart, dayChart} from "./charts.js";
 
 const byId = id => document.getElementById(id);
@@ -12,6 +12,7 @@ const borough = byId("borough");
 const problem = byId("problem");
 const reviewGroup = byId("review-group");
 const reviewSort = byId("review-sort");
+const compareAgency = byId("compare-agency");
 const upload = byId("upload");
 let requests = [];
 let currentPage = 0;
@@ -199,8 +200,135 @@ function showReviewFirst(boroughRows) {
   }
 }
 
+function showBoroughCompare(problemRows) {
+  const selectedAgency = compareAgency.value || null;
+  const headers = [
+    "Borough", "% unresolved", "Requests", "Unresolved",
+    "Median close time (h)", "p90 (h)", "closed n",
+  ];
+  if (!selectedAgency) headers.push("NYPD share");
+
+  const headRow = document.createElement("tr");
+  for (const label of headers) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = label;
+    headRow.append(th);
+  }
+  byId("compare-head").replaceChildren(headRow);
+
+  const entries = boroughCompare(problemRows, {agency: selectedAgency});
+  const bodyRows = entries.map(entry => {
+    const tr = document.createElement("tr");
+    const classes = [];
+    if (entry.smallSample) classes.push("small-sample");
+    if (borough.value === entry.borough) classes.push("active-borough");
+    if (classes.length) tr.className = classes.join(" ");
+
+    const selectBorough = () => {
+      if ([...borough.options].some(opt => opt.value === entry.borough)) {
+        borough.value = entry.borough;
+        newView();
+      }
+    };
+    tr.addEventListener("click", selectBorough);
+
+    const boroughCell = document.createElement("td");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "row-link";
+    button.textContent = entry.borough;
+    button.setAttribute("aria-pressed", borough.value === entry.borough ? "true" : "false");
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      selectBorough();
+    });
+    boroughCell.append(button);
+    if (entry.smallSample) {
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.textContent = "small sample";
+      boroughCell.append(tag);
+    }
+    tr.append(boroughCell);
+
+    const pct = (entry.shareUnresolved * 100).toFixed(1);
+    const barCell = document.createElement("td");
+    const wrap = document.createElement("div");
+    wrap.className = "share-cell";
+    const track = document.createElement("span");
+    track.className = "share-track";
+    track.title = pct + "% unresolved (" + numbers.format(entry.unresolved) + " of " +
+      numbers.format(entry.total) + ")";
+    const fill = document.createElement("span");
+    fill.className = "share-fill";
+    fill.style.width = Math.max(0, Math.min(100, entry.shareUnresolved * 100)) + "%";
+    fill.title = track.title;
+    track.append(fill);
+    const pctText = document.createElement("span");
+    pctText.className = "share-value";
+    pctText.textContent = pct + "%";
+    wrap.append(track, pctText);
+    barCell.append(wrap);
+    tr.append(barCell);
+
+    const metricCells = [
+      numbers.format(entry.total),
+      numbers.format(entry.unresolved),
+      Number.isFinite(entry.medianCloseHours) ? entry.medianCloseHours.toFixed(1) : "—",
+      Number.isFinite(entry.p90CloseHours) ? entry.p90CloseHours.toFixed(1) : "—",
+      numbers.format(entry.closedN),
+    ];
+    if (!selectedAgency) {
+      metricCells.push(Number.isFinite(entry.nypdShare) ? (entry.nypdShare * 100).toFixed(1) + "%" : "—");
+    }
+    for (const value of metricCells) {
+      const td = document.createElement("td");
+      td.className = "num";
+      td.textContent = value;
+      tr.append(td);
+    }
+    return tr;
+  });
+
+  if (!bodyRows.length) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = headers.length;
+    td.className = "no-data";
+    td.textContent = "No boroughs to compare in this view.";
+    tr.append(td);
+    bodyRows.push(tr);
+  }
+  byId("compare-rows").replaceChildren(...bodyRows);
+
+  const noteEl = byId("compare-note");
+  const ranked = entries.filter(entry => !entry.smallSample);
+  if (!entries.length) {
+    noteEl.hidden = true;
+    noteEl.textContent = "";
+  } else if (!selectedAgency && ranked.length) {
+    const shares = ranked.map(entry => entry.nypdShare * 100);
+    const minPct = Math.round(Math.min(...shares));
+    const maxPct = Math.round(Math.max(...shares));
+    noteEl.hidden = false;
+    noteEl.textContent = "Boroughs differ in population and in the mix of problems (for example NYPD handles " +
+      minPct + "–" + maxPct + "% of requests across ranked boroughs and closes much faster than other agencies). " +
+      "Use 'Compare within' to compare like with like. Not adjusted for population.";
+  } else if (selectedAgency) {
+    noteEl.hidden = false;
+    noteEl.textContent = "Comparing within " + selectedAgency +
+      " only. Boroughs differ in population and service demand; not adjusted for population.";
+  } else {
+    noteEl.hidden = false;
+    noteEl.textContent = "Boroughs differ in population and in the mix of problems. " +
+      "Use 'Compare within' to compare like with like. Not adjusted for population.";
+  }
+}
+
 function render() {
   const boroughRows = requests.filter(row => !borough.value || row.borough === borough.value);
+  const problemRows = requests.filter(row => !problem.value || row.problem === problem.value);
   const visible = boroughRows.filter(row => !problem.value || row.problem === problem.value);
   byId("count").textContent = numbers.format(visible.length);
   const stats = elapsedStats(visible);
@@ -209,6 +337,7 @@ function render() {
     ? "p90 " + hoursText(stats.p90) + " · n = " + numbers.format(stats.n)
     : "";
   showReviewFirst(boroughRows);
+  showBoroughCompare(problemRows);
   boroughChart(byId("borough-chart"), byBorough(visible));
   dayChart(byId("day-chart"), daily(visible));
   showTable(visible);
@@ -271,6 +400,7 @@ function showFile(text, title) {
   currentPage = 0;
   selectOptions(borough, distinct(requests, "borough"), "All boroughs");
   selectOptions(problem, distinct(requests, "problem"), "All problems");
+  selectOptions(compareAgency, distinct(requests, "agency"), "All agencies");
   byId("source-name").textContent = title;
   byId("status").textContent = numbers.format(requests.length) + " requests loaded";
   showAsOf(requests);
@@ -297,6 +427,9 @@ reviewGroup.addEventListener("change", () => showReviewFirst(
 ));
 reviewSort.addEventListener("change", () => showReviewFirst(
   requests.filter(row => !borough.value || row.borough === borough.value),
+));
+compareAgency.addEventListener("change", () => showBoroughCompare(
+  requests.filter(row => !problem.value || row.problem === problem.value),
 ));
 byId("prev").addEventListener("click", () => { currentPage--; render(); });
 byId("next").addEventListener("click", () => { currentPage++; render(); });
