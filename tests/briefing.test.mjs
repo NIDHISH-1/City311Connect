@@ -14,6 +14,7 @@ console.log("Shift briefing (all):\n" + briefing);
 assert.match(briefing, /Dec 4, 2026/);
 assert.match(briefing, /TLC 50 of 65 \(76\.9%\)/);
 assert.match(briefing, /DPR 94 of 278 \(33\.8%\)/);
+assert.match(briefing, /DHS 17 of 147 \(11\.6%\)/);
 assert.match(briefing, /Noise - Residential on Aug 30 \(Sun\)/);
 assert.match(briefing, /4 sampled days, 12:00 AM–4:33 AM window/);
 assert.match(briefing, /not adjusted for population/i);
@@ -33,6 +34,11 @@ assert.match(emptyBriefing, /no dated requests loaded/i);
 
 const streetQueens = shiftBriefing(rows, {borough: "QUEENS", problem: "Noise - Street/Sidewalk"});
 console.log("\nShift briefing (QUEENS + Noise - Street/Sidewalk):\n" + streetQueens);
+assert.match(
+  streetQueens,
+  /Top desks to review \(min 20 requests\): none, no unresolved requests among desks with at least 20 requests in this view\./,
+);
+assert.doesNotMatch(streetQueens, /\b0 of\b/);
 assert.match(streetQueens, /\(lead, not a finding\)/);
 
 console.log("PART 3 SHIFT BRIEFING PASSED");

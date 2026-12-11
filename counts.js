@@ -515,13 +515,16 @@ export function shiftBriefing(rows, context = {}) {
   const header = "Shift briefing" + scopeLabel +
     (latest !== null ? " — Latest date in file: " + utcDates.format(latest) : "");
 
-  const desks = reviewGroups(scoped, "agency").groups.slice(0, 3);
+  const rankedGroups = reviewGroups(scoped, "agency").groups;
+  const desks = rankedGroups.filter(d => d.unresolved > 0).slice(0, 3);
   const deskLine = desks.length
     ? "Top desks to review (min 20 requests): " + desks.map(d =>
         d.agency + " " + usNumbers.format(d.unresolved) + " of " + usNumbers.format(d.total) +
         " (" + (d.share * 100).toFixed(1) + "%)",
       ).join("; ")
-    : "Top desks to review (min 20 requests): none with at least 20 requests.";
+    : rankedGroups.length
+      ? "Top desks to review (min 20 requests): none, no unresolved requests among desks with at least 20 requests in this view."
+      : "Top desks to review (min 20 requests): none with at least 20 requests.";
 
   const topChange = changeCandidates(rows, {top: 1, window: win, filters: {borough, problem}})[0];
   const lines = [header, deskLine];
