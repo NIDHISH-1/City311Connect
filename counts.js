@@ -117,3 +117,54 @@ export function qualityNotes(rows) {
   const flatDays = days.length > 1 && days.every(([, count]) => count === days[0][1]);
   return {blankClosed, badTimes, noBorough, statusMismatch, flatDays};
 }
+
+export function reviewGroups(rows, groupBy = "agency") {
+  const byProblem = groupBy === "agency-problem" || groupBy === "problem";
+  const buckets = new Map();
+  for (const row of rows) {
+    const agency = (row.agency || "").trim();
+    if (!agency) continue;
+    const problem = (row.problem || "").trim();
+    const key = byProblem ? agency + "\0" + problem : agency;
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = {agency, ...(byProblem ? {problem} : {}), total: 0, unresolved: 0, ages: []};
+      buckets.set(key, bucket);
+    }
+    bucket.total++;
+    if (row.unresolved) {
+      bucket.unresolved++;
+      if (Number.isFinite(row.ageHours)) bucket.ages.push(row.ageHours);
+    }
+  }
+
+  const groups = [];
+  let smallGroups = 0;
+  for (const bucket of buckets.values()) {
+    if (bucket.total < 20) {
+      smallGroups++;
+      continue;
+    }
+    bucket.ages.sort((a, b) => a - b);
+    const oldestHours = bucket.ages.length ? bucket.ages[bucket.ages.length - 1] : null;
+    const medianAgeHours = bucket.ages.length ? quantile(bucket.ages, 0.5) : null;
+    groups.push({
+      agency: bucket.agency,
+      ...(byProblem ? {problem: bucket.problem} : {}),
+      total: bucket.total,
+      unresolved: bucket.unresolved,
+      share: bucket.unresolved / bucket.total,
+      oldestHours,
+      medianAgeHours,
+    });
+  }
+
+  groups.sort((a, b) =>
+    b.share - a.share ||
+    (b.oldestHours ?? -1) - (a.oldestHours ?? -1) ||
+    b.unresolved - a.unresolved ||
+    a.agency.localeCompare(b.agency) ||
+    (a.problem || "").localeCompare(b.problem || ""),
+  );
+  return {groups, smallGroups};
+}

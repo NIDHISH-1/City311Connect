@@ -1,5 +1,5 @@
 import {readRequests} from "./csv.js";
-import {asOf, byBorough, daily, distinct, elapsedStats, prepare, qualityNotes} from "./counts.js";
+import {asOf, byBorough, daily, distinct, elapsedStats, prepare, qualityNotes, reviewGroups} from "./counts.js";
 import {boroughChart, dayChart} from "./charts.js";
 
 const byId = id => document.getElementById(id);
@@ -10,6 +10,8 @@ const asOfDates = new Intl.DateTimeFormat("en-US", {
 const pageSize = 12;
 const borough = byId("borough");
 const problem = byId("problem");
+const reviewGroup = byId("review-group");
+const reviewSort = byId("review-sort");
 const upload = byId("upload");
 let requests = [];
 let currentPage = 0;
@@ -98,15 +100,115 @@ function showTable(visible) {
   byId("next").disabled = currentPage === pages - 1;
 }
 
+function daysText(hours) {
+  return Number.isFinite(hours) ? (hours / 24).toFixed(1) + " d" : "—";
+}
+
+function sortReviewGroups(groups, key) {
+  return [...groups].sort((a, b) => {
+    if (key === "unresolved") {
+      return b.unresolved - a.unresolved || b.share - a.share ||
+        (b.oldestHours ?? -1) - (a.oldestHours ?? -1) || a.agency.localeCompare(b.agency);
+    }
+    if (key === "oldestHours") {
+      return (b.oldestHours ?? -1) - (a.oldestHours ?? -1) || b.share - a.share ||
+        b.unresolved - a.unresolved || a.agency.localeCompare(b.agency);
+    }
+    return b.share - a.share || (b.oldestHours ?? -1) - (a.oldestHours ?? -1) ||
+      b.unresolved - a.unresolved || a.agency.localeCompare(b.agency);
+  });
+}
+
+function showReviewFirst(boroughRows) {
+  const groupBy = reviewGroup.value || "agency";
+  const byProblem = groupBy === "agency-problem";
+  const headers = byProblem
+    ? ["Agency", "Problem", "Requests", "Unresolved", "% unresolved", "Oldest unresolved (days)", "Median age of unresolved (days)"]
+    : ["Agency", "Requests", "Unresolved", "% unresolved", "Oldest unresolved (days)", "Median age of unresolved (days)"];
+
+  const headRow = document.createElement("tr");
+  for (const label of headers) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = label;
+    headRow.append(th);
+  }
+  byId("review-head").replaceChildren(headRow);
+
+  const {groups, smallGroups} = reviewGroups(boroughRows, groupBy);
+  const sorted = sortReviewGroups(groups, reviewSort.value);
+  const bodyRows = sorted.map(group => {
+    const tr = document.createElement("tr");
+    const cells = byProblem
+      ? [
+          {text: group.agency || "—"},
+          {text: group.problem || "—"},
+          {text: numbers.format(group.total), num: true},
+          {text: numbers.format(group.unresolved), num: true},
+          {text: (group.share * 100).toFixed(1) + "%", num: true},
+          {text: daysText(group.oldestHours), num: true},
+          {text: daysText(group.medianAgeHours), num: true},
+        ]
+      : [
+          {text: group.agency || "—"},
+          {text: numbers.format(group.total), num: true},
+          {text: numbers.format(group.unresolved), num: true},
+          {text: (group.share * 100).toFixed(1) + "%", num: true},
+          {text: daysText(group.oldestHours), num: true},
+          {text: daysText(group.medianAgeHours), num: true},
+        ];
+    for (const item of cells) {
+      const td = document.createElement("td");
+      if (item.num) td.className = "num";
+      td.textContent = item.text;
+      tr.append(td);
+    }
+    return tr;
+  });
+
+  if (!bodyRows.length) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = headers.length;
+    td.className = "no-data";
+    td.textContent = "No groups with at least 20 requests to rank.";
+    tr.append(td);
+    bodyRows.push(tr);
+  }
+  byId("review-rows").replaceChildren(...bodyRows);
+
+  const smallEl = byId("review-small");
+  if (smallGroups > 0) {
+    smallEl.hidden = false;
+    smallEl.textContent = numbers.format(smallGroups) +
+      (smallGroups === 1 ? " small group" : " small groups") + " (<20 requests) not ranked.";
+  } else {
+    smallEl.hidden = true;
+    smallEl.textContent = "";
+  }
+
+  const caveatEl = byId("review-caveat");
+  const dayCount = distinct(requests, "day").length;
+  if (dayCount > 0) {
+    caveatEl.hidden = false;
+    caveatEl.textContent = "Based on the first requests of each of " + numbers.format(dayCount) +
+      (dayCount === 1 ? " day" : " days") + "; not adjusted for population or full-day volume.";
+  } else {
+    caveatEl.hidden = true;
+    caveatEl.textContent = "";
+  }
+}
+
 function render() {
-  const visible = requests.filter(row => (!borough.value || row.borough === borough.value) &&
-    (!problem.value || row.problem === problem.value));
+  const boroughRows = requests.filter(row => !borough.value || row.borough === borough.value);
+  const visible = boroughRows.filter(row => !problem.value || row.problem === problem.value);
   byId("count").textContent = numbers.format(visible.length);
   const stats = elapsedStats(visible);
   byId("elapsed").textContent = stats ? hoursText(stats.median) : "—";
   byId("elapsed-meta").textContent = stats
     ? "p90 " + hoursText(stats.p90) + " · n = " + numbers.format(stats.n)
     : "";
+  showReviewFirst(boroughRows);
   boroughChart(byId("borough-chart"), byBorough(visible));
   dayChart(byId("day-chart"), daily(visible));
   showTable(visible);
@@ -190,6 +292,12 @@ byId("filters").addEventListener("reset", event => {
 });
 borough.addEventListener("change", newView);
 problem.addEventListener("change", newView);
+reviewGroup.addEventListener("change", () => showReviewFirst(
+  requests.filter(row => !borough.value || row.borough === borough.value),
+));
+reviewSort.addEventListener("change", () => showReviewFirst(
+  requests.filter(row => !borough.value || row.borough === borough.value),
+));
 byId("prev").addEventListener("click", () => { currentPage--; render(); });
 byId("next").addEventListener("click", () => { currentPage++; render(); });
 
