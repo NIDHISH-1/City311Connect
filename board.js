@@ -1,9 +1,12 @@
 import {readRequests} from "./csv.js";
-import {byBorough, daily, distinct, elapsedStats, prepare, qualityNotes} from "./counts.js";
+import {asOf, byBorough, daily, distinct, elapsedStats, prepare, qualityNotes} from "./counts.js";
 import {boroughChart, dayChart} from "./charts.js";
 
 const byId = id => document.getElementById(id);
 const numbers = new Intl.NumberFormat("en-US");
+const asOfDates = new Intl.DateTimeFormat("en-US", {
+  month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+});
 const pageSize = 12;
 const borough = byId("borough");
 const problem = byId("problem");
@@ -111,7 +114,7 @@ function render() {
 
 function showQualityNotes(rows) {
   const container = byId("quality-notes");
-  const {blankClosed, badTimes, noBorough, flatDays} = qualityNotes(rows);
+  const {blankClosed, badTimes, noBorough, statusMismatch, flatDays} = qualityNotes(rows);
   const items = [];
   if (blankClosed > 0) {
     items.push(numbers.format(blankClosed) + (blankClosed === 1 ? " request" : " requests") +
@@ -124,6 +127,10 @@ function showQualityNotes(rows) {
   if (noBorough > 0) {
     items.push(numbers.format(noBorough) + (noBorough === 1 ? " request" : " requests") +
       ' whose Borough is "Unspecified" or blank');
+  }
+  if (statusMismatch > 0) {
+    items.push(numbers.format(statusMismatch) + (statusMismatch === 1 ? " request" : " requests") +
+      " with a Status/Closed Date mismatch");
   }
   const nodes = [];
   if (items.length) {
@@ -144,6 +151,18 @@ function showQualityNotes(rows) {
   container.replaceChildren(...nodes);
 }
 
+function showAsOf(rows) {
+  const el = byId("as-of");
+  const latest = asOf(rows);
+  if (latest === null) {
+    el.hidden = true;
+    el.textContent = "";
+    return;
+  }
+  el.hidden = false;
+  el.textContent = "Status as of " + asOfDates.format(latest) + ". Unresolved = status not Closed, or no closed date.";
+}
+
 function showFile(text, title) {
   requests = prepare(readRequests(text));
 
@@ -152,6 +171,7 @@ function showFile(text, title) {
   selectOptions(problem, distinct(requests, "problem"), "All problems");
   byId("source-name").textContent = title;
   byId("status").textContent = numbers.format(requests.length) + " requests loaded";
+  showAsOf(requests);
   showQualityNotes(requests);
   render();
 }

@@ -24,21 +24,48 @@ function timestamp(text) {
   return clock(Number(year), Number(month), Number(day), hours, Number(m || 0), Number(s || 0));
 }
 
+export function asOf(rows) {
+  let latest = null;
+  for (const row of rows) {
+    if (Number.isFinite(row.createdStamp) && (latest === null || row.createdStamp > latest)) {
+      latest = row.createdStamp;
+    }
+    if (Number.isFinite(row.closedStamp) && (latest === null || row.closedStamp > latest)) {
+      latest = row.closedStamp;
+    }
+  }
+  return latest;
+}
+
 export function prepare(rows) {
-  return rows.map(row => {
+  const prepared = rows.map(row => {
     const start = timestamp(row.created);
     const end = timestamp(row.closed);
+    const closedStatus = row.status.trim().toLowerCase() === "closed";
+    const hasClosedText = Boolean(row.closed.trim());
     const badTimes = start !== null && end !== null && end < start;
     const elapsed = start === null || end === null || badTimes ? null : (end - start) / hour;
+    const unresolved = !closedStatus || end === null;
+    const statusMismatch = (!closedStatus && hasClosedText) || (closedStatus && !hasClosedText);
     return {
       ...row,
       borough: row.borough.toUpperCase(),
       createdStamp: start,
+      closedStamp: end,
       day: start === null ? "" : new Date(start).toISOString().slice(0, 10),
       elapsed,
+      unresolved,
       ...(badTimes ? {badTimes: true} : {}),
+      ...(statusMismatch ? {statusMismatch: true} : {}),
     };
   });
+  const latest = asOf(prepared);
+  return prepared.map(row => ({
+    ...row,
+    ageHours: row.unresolved && latest !== null && row.createdStamp !== null && latest >= row.createdStamp
+      ? (latest - row.createdStamp) / hour
+      : null,
+  }));
 }
 
 export function distinct(rows, field) {
@@ -85,7 +112,8 @@ export function qualityNotes(rows) {
   const blankClosed = rows.filter(row => !row.closed).length;
   const badTimes = rows.filter(row => row.badTimes).length;
   const noBorough = rows.filter(row => !row.borough || row.borough.toUpperCase() === "UNSPECIFIED").length;
+  const statusMismatch = rows.filter(row => row.statusMismatch).length;
   const days = daily(rows);
   const flatDays = days.length > 1 && days.every(([, count]) => count === days[0][1]);
-  return {blankClosed, badTimes, noBorough, flatDays};
+  return {blankClosed, badTimes, noBorough, statusMismatch, flatDays};
 }
