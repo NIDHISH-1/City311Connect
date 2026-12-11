@@ -1,6 +1,6 @@
 import {readRequests} from "./csv.js";
 import {asOf, boroughCompare, byBorough, changeCandidates, commonWindow, dayWindowCounts, distinct, elapsedStats, focusRows, handoffText, prepare, qualityNotes, reviewGroups, sampleFacts, shiftBriefing, toCsv} from "./counts.js";
-import {boroughChart, dayChart} from "./charts.js";
+import {agencyChart, boroughChart, dayChart, statusChart} from "./charts.js";
 
 const byId = id => document.getElementById(id);
 const numbers = new Intl.NumberFormat("en-US");
@@ -20,10 +20,13 @@ const reviewGroup = byId("review-group");
 const reviewSort = byId("review-sort");
 const compareAgency = byId("compare-agency");
 const upload = byId("upload");
+const requestSearch = byId("request-search");
 let requests = [];
 let fileWindow = null;
 let currentLogRows = [];
 let focus = null;
+let expandedRequestId = null;
+let toastTimer = null;
 const copyTimers = new WeakMap();
 let currentPage = 0;
 let loadVersion = 0;
@@ -75,8 +78,55 @@ function hoursText(hours) {
   return Number.isFinite(hours) ? hours.toFixed(1) + " h" : "—";
 }
 
+function showToast(message) {
+  const toast = byId("toast");
+  if (!toast || !message) return;
+  toast.textContent = message;
+  toast.hidden = false;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.hidden = true;
+    toast.textContent = "";
+  }, 2600);
+}
+
+function requestDetailRow(request) {
+  const row = document.createElement("tr");
+  row.className = "detail-row";
+  const cell = document.createElement("td");
+  cell.colSpan = 8;
+  const card = document.createElement("div");
+  card.className = "detail-card";
+  const ageText = request.unresolved && Number.isFinite(request.ageHours)
+    ? (request.ageHours / 24).toFixed(1) + " days vs file latest date"
+    : "Resolved / closed";
+  const flags = [];
+  if (request.badTimes) flags.push("Closed before created");
+  if (request.statusMismatch) flags.push("Status/closed-date mismatch");
+  if (!request.borough || request.borough === "UNSPECIFIED") flags.push("Unspecified borough");
+  const fields = [
+    ["Unique Key", request.id || "—"],
+    ["Created Timestamp", request.created || "Unreadable / blank"],
+    ["Closed Timestamp", request.closed || "Blank"],
+    ["Open Age", ageText],
+    ["Quality Flags", flags.length ? flags.join(", ") : "None"],
+  ];
+  for (const [label, value] of fields) {
+    const item = document.createElement("div");
+    const title = document.createElement("span");
+    title.textContent = label;
+    const text = document.createTextNode(value);
+    item.append(title, text);
+    card.append(item);
+  }
+  cell.append(card);
+  row.append(cell);
+  return row;
+}
+
 function requestRow(request) {
   const row = document.createElement("tr");
+  row.className = "req-row";
   const ageText = request.unresolved && Number.isFinite(request.ageHours)
     ? (request.ageHours / 24).toFixed(1)
     : "—";
@@ -84,11 +134,22 @@ function requestRow(request) {
     request.id, request.created, request.problem, request.borough, request.agency,
     request.status, hoursText(request.elapsed), ageText,
   ];
-  for (const value of cells) {
+  cells.forEach((value, idx) => {
     const cell = document.createElement("td");
-    cell.textContent = value || "—";
+    if (idx === 5 && value) {
+      const chip = document.createElement("span");
+      chip.className = "status-chip " + (request.unresolved ? "chip-open" : "chip-closed");
+      chip.textContent = value;
+      cell.append(chip);
+    } else {
+      cell.textContent = value || "—";
+    }
     row.append(cell);
-  }
+  });
+  row.addEventListener("click", () => {
+    expandedRequestId = expandedRequestId === request.id ? null : request.id;
+    showTable(currentLogRows);
+  });
   return row;
 }
 
@@ -96,7 +157,13 @@ function showTable(visible) {
   const pages = Math.max(1, Math.ceil(visible.length / pageSize));
   currentPage = Math.max(0, Math.min(currentPage, pages - 1));
   const first = currentPage * pageSize;
-  const rows = [...visible].sort(compareRows).slice(first, first + pageSize).map(requestRow);
+  const rows = [];
+  for (const request of [...visible].sort(compareRows).slice(first, first + pageSize)) {
+    rows.push(requestRow(request));
+    if (expandedRequestId && request.id === expandedRequestId) {
+      rows.push(requestDetailRow(request));
+    }
+  }
   if (!rows.length) {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
@@ -256,6 +323,29 @@ function showReviewFirst(boroughRows) {
   } else {
     ageNoteEl.hidden = true;
     ageNoteEl.textContent = "";
+  }
+
+  const detailStrip = byId("review-detail");
+  const detailText = byId("review-detail-text");
+  if (detailStrip && detailText) {
+    const activeGroup = sorted.find(group =>
+      focus !== null && focus.kind === "unresolved" &&
+      focus.agency === group.agency &&
+      focus.problem === (byProblem ? group.problem : null),
+    );
+    if (activeGroup) {
+      detailStrip.hidden = false;
+      detailText.textContent =
+        "Selected desk: " + activeGroup.agency +
+        (activeGroup.problem ? " · " + activeGroup.problem : "") +
+        " — " + numbers.format(activeGroup.unresolved) + " of " +
+        numbers.format(activeGroup.total) + " unresolved (" +
+        (activeGroup.share * 100).toFixed(1) + "%), oldest " +
+        daysText(activeGroup.oldestHours) + ".";
+    } else {
+      detailStrip.hidden = true;
+      detailText.textContent = "";
+    }
   }
 }
 
@@ -600,17 +690,67 @@ function showBriefing() {
   });
 }
 
+function showKpis(visible) {
+  const total = visible.length;
+  const openCount = visible.filter(row => row.unresolved).length;
+  const resolvedCount = total - openCount;
+  const openPct = total ? ((openCount / total) * 100).toFixed(1) + "%" : "0.0%";
+  const resolvedPct = total ? ((resolvedCount / total) * 100).toFixed(1) + "%" : "0.0%";
+
+  const totalMeta = byId("kpi-total-meta");
+  if (totalMeta) {
+    const scopeParts = [];
+    if (borough.value) scopeParts.push(borough.value);
+    if (problem.value) scopeParts.push(problem.value);
+    totalMeta.textContent = scopeParts.length
+      ? "Filtered by " + scopeParts.join(" · ")
+      : "Full loaded dataset (" + numbers.format(distinct(visible, "day").length) + " sampled days)";
+  }
+
+  const openEl = byId("kpi-open");
+  if (openEl) openEl.textContent = numbers.format(openCount);
+  const openMeta = byId("kpi-open-meta");
+  if (openMeta) openMeta.textContent = openPct + " unresolved in current view";
+
+  const resolvedEl = byId("kpi-resolved");
+  if (resolvedEl) resolvedEl.textContent = numbers.format(resolvedCount);
+
+  const agencyReview = reviewGroups(visible, "agency");
+  const totalAgencies = agencyReview.groups.length + agencyReview.smallGroups;
+  const agenciesEl = byId("kpi-agencies");
+  if (agenciesEl) agenciesEl.textContent = numbers.format(totalAgencies);
+  const agenciesMeta = byId("kpi-agencies-meta");
+  if (agenciesMeta) {
+    agenciesMeta.textContent =
+      numbers.format(agencyReview.groups.length) + " ranked (>=20) · " +
+      numbers.format(agencyReview.smallGroups) + " small (<20)";
+  }
+}
+
+function searchFilterRows(rows) {
+  const q = requestSearch?.value?.trim().toLowerCase() || "";
+  if (!q) return rows;
+  return rows.filter(row =>
+    (row.id || "").toLowerCase().includes(q) ||
+    (row.problem || "").toLowerCase().includes(q) ||
+    (row.agency || "").toLowerCase().includes(q) ||
+    (row.borough || "").toLowerCase().includes(q) ||
+    (row.status || "").toLowerCase().includes(q),
+  );
+}
+
 function render() {
   const filters = {borough: borough.value, problem: problem.value};
   const visible = scopedRows();
   const problemRows = focusRows(requests, {problem: problem.value}, null);
-  currentLogRows = focusRows(visible, {}, focus);
+  currentLogRows = searchFilterRows(focusRows(visible, {}, focus));
   byId("count").textContent = numbers.format(visible.length);
   const stats = elapsedStats(visible);
   byId("elapsed").textContent = stats ? hoursText(stats.median) : "—";
   byId("elapsed-meta").textContent = stats
     ? "p90 " + hoursText(stats.p90) + " · n = " + numbers.format(stats.n)
-    : "";
+    : "—";
+  showKpis(visible);
   showBriefing();
   showReviewFirst(visible);
   showBoroughCompare(problemRows);
@@ -622,6 +762,9 @@ function render() {
     : "Requests by day within the common window";
   boroughChart(byId("borough-chart"), byBorough(visible));
   dayChart(byId("day-chart"), dayEntries);
+  const allAgencyGroups = visible.length ? reviewGroups(visible, "agency").groups : [];
+  agencyChart(byId("agency-chart"), allAgencyGroups);
+  statusChart(byId("status-chart"), visible);
   showChartCaptions(visible, dayEntries);
   showFocusBanner(currentLogRows.length, visible);
   byId("download-csv").disabled = currentLogRows.length === 0;
@@ -719,6 +862,23 @@ function showQualityNotes(rows) {
   }
   container.hidden = !nodes.length;
   container.replaceChildren(...nodes);
+
+  const emptyEl = byId("quality-empty");
+  if (emptyEl) emptyEl.hidden = items.length > 0;
+  const badgeEl = byId("quality-badge");
+  if (badgeEl) {
+    badgeEl.textContent = items.length
+      ? items.length + (items.length === 1 ? " finding" : " findings")
+      : "Clean";
+  }
+  const bellEl = byId("quality-alert-pill");
+  const bellText = byId("quality-bell-text");
+  if (bellEl && bellText) {
+    bellEl.classList?.toggle("is-clean", items.length === 0);
+    bellText.textContent = items.length
+      ? items.length + (items.length === 1 ? " quality notice" : " quality notices")
+      : "No quality notices";
+  }
 }
 
 function showAsOf(rows) {
@@ -802,7 +962,11 @@ function showFile(text, title) {
   selectOptions(problem, distinct(requests, "problem"), "All problems");
   selectOptions(compareAgency, distinct(requests, "agency"), "All agencies");
   byId("source-name").textContent = title;
-  byId("status").textContent = numbers.format(requests.length) + " requests loaded";
+  const statusEl = byId("status");
+  statusEl.classList?.remove("is-error");
+  statusEl.textContent = numbers.format(requests.length) + " requests loaded";
+  expandedRequestId = null;
+  if (requestSearch) requestSearch.value = "";
   showAsOf(requests);
   showQualityNotes(requests);
   showLimits(requests);
@@ -819,6 +983,8 @@ byId("filters").addEventListener("reset", event => {
   event.preventDefault();
   borough.value = "";
   problem.value = "";
+  if (requestSearch) requestSearch.value = "";
+  expandedRequestId = null;
   clearFocus();
   newView();
 });
@@ -847,6 +1013,7 @@ byId("download-csv").addEventListener("click", () => {
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+  showToast("Exported " + numbers.format(sorted.length) + " rows to CSV");
 });
 async function copyWithFeedback(text, button, statusEl, defaultLabel) {
   if (!text) return;
@@ -879,6 +1046,7 @@ async function copyWithFeedback(text, button, statusEl, defaultLabel) {
   if (copied) {
     statusEl.textContent = "";
     button.textContent = "Copied";
+    showToast("Copied to clipboard");
     copyTimers.set(button, setTimeout(() => {
       button.textContent = defaultLabel;
       copyTimers.delete(button);
@@ -912,6 +1080,12 @@ reviewSort.addEventListener("change", () => showReviewFirst(scopedRows()));
 compareAgency.addEventListener("change", render);
 byId("prev").addEventListener("click", () => { currentPage--; render(); });
 byId("next").addEventListener("click", () => { currentPage++; render(); });
+if (requestSearch) {
+  requestSearch.addEventListener("input", () => {
+    currentPage = 0;
+    render();
+  });
+}
 
 if (upload) {
   upload.addEventListener("change", async () => {
@@ -921,14 +1095,143 @@ if (upload) {
     upload.value = "";
     try {
       const text = await file.text();
-      if (version === loadVersion) showFile(text, file.name);
+      if (version === loadVersion) {
+        showFile(text, file.name);
+        showToast("Loaded " + file.name);
+      }
     } catch (error) {
       if (version === loadVersion) {
-        byId("status").textContent = "Could not load " + file.name + ": " + (error?.message || error);
+        const statusEl = byId("status");
+        statusEl.classList?.add("is-error");
+        statusEl.textContent = "Could not load " + file.name + ": " + (error?.message || error);
+        showToast("CSV load failed — keeping previous dataset");
       }
     }
   });
 }
+
+function initShell() {
+  const shell = byId("app-shell");
+  const sidebar = byId("sidebar");
+  const backdrop = byId("sidebar-backdrop");
+  const collapseBtn = byId("sidebar-collapse");
+  const mobileMenuBtn = byId("mobile-menu-btn");
+  const profileBtn = byId("profile-btn");
+  const profileMenu = byId("profile-menu");
+  const topbarTitle = byId("topbar-title");
+  const topbarBreadcrumb = byId("topbar-breadcrumb");
+  const navItems = [...document.querySelectorAll("[data-nav]")];
+
+  if (typeof window !== "undefined") {
+    try {
+      const savedId = window.localStorage.getItem("city311_demo_authority_id");
+      if (savedId) {
+        if (byId("sidebar-operator")) byId("sidebar-operator").textContent = savedId;
+        if (byId("menu-operator")) byId("menu-operator").textContent = savedId;
+      }
+    } catch {
+      // Storage unavailable in restricted browser contexts.
+    }
+  }
+
+  const closeDrawer = () => {
+    sidebar?.classList?.remove("is-open");
+    if (backdrop) backdrop.hidden = true;
+    mobileMenuBtn?.setAttribute("aria-expanded", "false");
+  };
+
+  if (collapseBtn && shell) {
+    collapseBtn.addEventListener("click", () => {
+      const collapsed = shell.classList?.toggle("is-collapsed");
+      collapseBtn.setAttribute("aria-expanded", String(!collapsed));
+      collapseBtn.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Collapse sidebar");
+    });
+  }
+
+  if (mobileMenuBtn && sidebar) {
+    mobileMenuBtn.addEventListener("click", () => {
+      const open = sidebar.classList?.toggle("is-open");
+      if (backdrop) backdrop.hidden = !open;
+      mobileMenuBtn.setAttribute("aria-expanded", String(Boolean(open)));
+    });
+  }
+
+  if (backdrop) {
+    backdrop.addEventListener("click", closeDrawer);
+  }
+
+  const setActiveNav = (targetId, titleText) => {
+    for (const link of navItems) {
+      const active = link.dataset.nav === targetId;
+      link.classList?.toggle("is-active", active);
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+    if (titleText && topbarTitle) topbarTitle.textContent = titleText;
+    if (titleText && topbarBreadcrumb) topbarBreadcrumb.textContent = "Authority Portal / " + titleText;
+  };
+
+  for (const link of navItems) {
+    link.addEventListener("click", () => {
+      setActiveNav(link.dataset.nav, link.dataset.title);
+      closeDrawer();
+    });
+  }
+
+  if (profileBtn && profileMenu) {
+    profileBtn.addEventListener("click", event => {
+      event.stopPropagation();
+      const willOpen = profileMenu.hidden;
+      profileMenu.hidden = !willOpen;
+      profileBtn.setAttribute("aria-expanded", String(willOpen));
+    });
+    document.addEventListener?.("click", event => {
+      if (!profileMenu.hidden && !profileMenu.contains?.(event.target) && event.target !== profileBtn) {
+        profileMenu.hidden = true;
+        profileBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
+  const handleLogout = () => {
+    if (typeof window !== "undefined") {
+      window.location.assign("login.html");
+    }
+  };
+  byId("logout-btn")?.addEventListener("click", handleLogout);
+  byId("menu-logout-btn")?.addEventListener("click", handleLogout);
+
+  if (typeof window !== "undefined") {
+    window.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        closeDrawer();
+        if (profileMenu && !profileMenu.hidden) {
+          profileMenu.hidden = true;
+          profileBtn?.setAttribute("aria-expanded", "false");
+        }
+      }
+    });
+  }
+
+  if (typeof IntersectionObserver !== "undefined" && navItems.length) {
+    const sections = navItems
+      .map(link => byId(link.dataset.nav))
+      .filter(Boolean);
+    if (sections.length) {
+      const observer = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const match = navItems.find(link => link.dataset.nav === entry.target.id);
+            if (match) setActiveNav(match.dataset.nav, match.dataset.title);
+          }
+        }
+      }, {rootMargin: "-25% 0px -65% 0px", threshold: 0});
+      sections.forEach(section => observer.observe(section));
+    }
+  }
+}
+
+initShell();
 
 async function openSample() {
   try {
