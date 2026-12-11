@@ -152,6 +152,41 @@ button.quality-link[aria-pressed="true"] {
 #quality-notes ul + p {
   margin-top: .35rem;
 }
+.briefing-bar {
+  margin-bottom: .85rem;
+}
+.briefing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+}
+.briefing-actions button {
+  min-height: 2.25rem;
+  padding-inline: .8rem;
+}
+.briefing-preview {
+  margin-top: .55rem;
+}
+.briefing-preview summary {
+  cursor: pointer;
+  font-size: .88rem;
+  font-weight: 600;
+  color: #164b66;
+  border-radius: .25rem;
+}
+#briefing-text {
+  margin: .5rem 0 0;
+  padding: .65rem .75rem;
+  background: #f8fbfb;
+  border: 1px solid #cedbdd;
+  border-radius: .35rem;
+  font: inherit;
+  font-size: .86rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  color: #2f4954;
+}
 .totals,
 .charts {
   display: grid;

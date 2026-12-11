@@ -1,5 +1,5 @@
 import {readRequests} from "./csv.js";
-import {asOf, boroughCompare, byBorough, changeCandidates, commonWindow, dayWindowCounts, distinct, elapsedStats, focusRows, handoffText, prepare, qualityNotes, reviewGroups, sampleFacts, toCsv} from "./counts.js";
+import {asOf, boroughCompare, byBorough, changeCandidates, commonWindow, dayWindowCounts, distinct, elapsedStats, focusRows, handoffText, prepare, qualityNotes, reviewGroups, sampleFacts, shiftBriefing, toCsv} from "./counts.js";
 import {boroughChart, dayChart} from "./charts.js";
 
 const byId = id => document.getElementById(id);
@@ -23,7 +23,7 @@ const upload = byId("upload");
 let requests = [];
 let currentLogRows = [];
 let focus = null;
-let copyTimer = null;
+const copyTimers = new WeakMap();
 let currentPage = 0;
 let loadVersion = 0;
 let sortField = "createdStamp";
@@ -572,6 +572,24 @@ function showChartCaptions(visible, dayEntries) {
   }
 }
 
+function showBriefing() {
+  const bar = byId("briefing-bar");
+  if (!requests.length) {
+    bar.hidden = true;
+    byId("briefing-text").textContent = "";
+    byId("briefing-status").textContent = "";
+    return;
+  }
+  bar.hidden = false;
+  byId("briefing-text").textContent = shiftBriefing(requests, {
+    borough: borough.value,
+    problem: problem.value,
+    asOf: asOf(requests),
+    dayCount: distinct(requests, "day").length,
+    windowLabel: commonWindow(requests)?.label ?? null,
+  });
+}
+
 function render() {
   const visible = scopedRows();
   const problemRows = focusRows(requests, {problem: problem.value}, null);
@@ -582,6 +600,7 @@ function render() {
   byId("elapsed-meta").textContent = stats
     ? "p90 " + hoursText(stats.p90) + " · n = " + numbers.format(stats.n)
     : "";
+  showBriefing();
   showReviewFirst(visible);
   showBoroughCompare(problemRows);
   showChanges(visible);
@@ -818,11 +837,8 @@ byId("download-csv").addEventListener("click", () => {
   link.remove();
   URL.revokeObjectURL(url);
 });
-byId("copy-handoff").addEventListener("click", async () => {
-  const text = byId("handoff-text").textContent;
+async function copyWithFeedback(text, button, statusEl, defaultLabel) {
   if (!text) return;
-  const button = byId("copy-handoff");
-  const statusEl = byId("copy-status");
   let copied = false;
   try {
     if (navigator.clipboard?.writeText) {
@@ -847,18 +863,36 @@ byId("copy-handoff").addEventListener("click", async () => {
       copied = false;
     }
   }
-  if (copyTimer) clearTimeout(copyTimer);
+  const prevTimer = copyTimers.get(button);
+  if (prevTimer) clearTimeout(prevTimer);
   if (copied) {
     statusEl.textContent = "";
     button.textContent = "Copied";
-    copyTimer = setTimeout(() => {
-      button.textContent = "Copy";
-      copyTimer = null;
-    }, 2000);
+    copyTimers.set(button, setTimeout(() => {
+      button.textContent = defaultLabel;
+      copyTimers.delete(button);
+    }, 2000));
   } else {
-    button.textContent = "Copy";
+    button.textContent = defaultLabel;
     statusEl.textContent = "Copy failed; select the text and copy manually.";
   }
+}
+
+byId("copy-handoff").addEventListener("click", () => {
+  copyWithFeedback(
+    byId("handoff-text").textContent,
+    byId("copy-handoff"),
+    byId("copy-status"),
+    "Copy",
+  );
+});
+byId("copy-briefing").addEventListener("click", () => {
+  copyWithFeedback(
+    byId("briefing-text").textContent,
+    byId("copy-briefing"),
+    byId("briefing-status"),
+    "Copy shift briefing",
+  );
 });
 borough.addEventListener("change", newView);
 problem.addEventListener("change", newView);

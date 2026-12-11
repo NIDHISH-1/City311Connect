@@ -30,6 +30,16 @@
     <p id="status" role="status">Loading the request sample…</p>
     <p id="as-of" hidden></p>
     <div id="quality-notes" hidden></div>
+    <section class="panel briefing-bar" id="briefing-bar" hidden>
+      <div class="briefing-actions">
+        <button id="copy-briefing" type="button">Copy shift briefing</button>
+        <span id="briefing-status" class="review-note" role="status"></span>
+      </div>
+      <details id="briefing-preview" class="briefing-preview">
+        <summary>Preview shift briefing</summary>
+        <pre id="briefing-text"></pre>
+      </details>
+    </section>
     <section class="totals" aria-label="Request figures">
       <article><span>Matching requests</span><strong id="count">—</strong></article>
       <article><span>Median time to close (closed requests only)</span><strong id="elapsed">—</strong><span id="elapsed-meta"></span></article>

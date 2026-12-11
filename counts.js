@@ -482,3 +482,50 @@ export function changeCandidates(rows, {minCount = 30, ratio = 2, top = 5} = {})
   );
   return candidates.slice(0, top);
 }
+
+export function shiftBriefing(rows, context = {}) {
+  const borough = context?.borough || "";
+  const problem = context?.problem || "";
+  const scoped = focusRows(rows, {borough, problem}, null);
+  const latest = Number.isFinite(context?.asOf) ? context.asOf : asOf(rows);
+  if (!rows.length && latest === null) {
+    return "Shift briefing — no dated requests loaded.";
+  }
+
+  const scopeParts = [];
+  if (borough) scopeParts.push(borough);
+  if (problem) scopeParts.push(problem);
+  const scopeLabel = scopeParts.length ? " (" + scopeParts.join(" · ") + ")" : "";
+  const header = "Shift briefing" + scopeLabel +
+    (latest !== null ? " — Latest date in file: " + utcDates.format(latest) : "");
+
+  const desks = reviewGroups(scoped, "agency").groups.slice(0, 3);
+  const deskLine = desks.length
+    ? "Top desks to review (min 20 requests): " + desks.map(d =>
+        d.agency + " " + usNumbers.format(d.unresolved) + " of " + usNumbers.format(d.total) +
+        " (" + (d.share * 100).toFixed(1) + "%)",
+      ).join("; ")
+    : "Top desks to review (min 20 requests): none with at least 20 requests.";
+
+  const topChange = changeCandidates(scoped, {top: 1})[0];
+  const lines = [header, deskLine];
+  if (topChange) {
+    const dayDate = new Date(Date.parse(topChange.day + "T00:00:00Z"));
+    const dayLabel = utcShortDay.format(dayDate) + " (" + topChange.weekday + ")";
+    lines.push(
+      "Change worth checking: " + topChange.problem + " on " + dayLabel + " — " +
+      usNumbers.format(topChange.count) + " vs " + usNumbers.format(Math.round(topChange.baseline)) +
+      " avg on other days in " + topChange.windowLabel + ".",
+    );
+  }
+
+  const dayCount = Number.isFinite(context?.dayCount) ? context.dayCount : daily(rows).length;
+  const winLabel = context?.windowLabel ?? commonWindow(rows)?.label ?? null;
+  const windowPart = winLabel ? ", " + winLabel + " window" : "";
+  lines.push(
+    "Limits: Based on " + usNumbers.format(dayCount) +
+    (dayCount === 1 ? " sampled day" : " sampled days") + windowPart +
+    "; early-morning sample only, not adjusted for population or full-day volume.",
+  );
+  return lines.join("\n");
+}
