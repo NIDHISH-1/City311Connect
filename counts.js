@@ -436,7 +436,7 @@ export function dayWindowCounts(rows, win = commonWindow(rows), filters = {}) {
 }
 
 export function changeCandidates(rows, {
-  minCount = 30,
+  minCount = 50,
   ratio = 2,
   top = 5,
   window = undefined,
@@ -482,6 +482,7 @@ export function changeCandidates(rows, {
         count,
         baseline,
         ratio: baseline > 0 ? count / baseline : null,
+        lead: count < 100,
         windowEnd: win.endMs,
         windowLabel: win.label,
       });
@@ -527,10 +528,11 @@ export function shiftBriefing(rows, context = {}) {
   if (topChange) {
     const dayDate = new Date(Date.parse(topChange.day + "T00:00:00Z"));
     const dayLabel = utcShortDay.format(dayDate) + " (" + topChange.weekday + ")";
+    const leadTag = topChange.lead ? " (lead, not a finding)" : "";
     lines.push(
       "Change worth checking: " + topChange.problem + " on " + dayLabel + " — " +
       usNumbers.format(topChange.count) + " vs " + usNumbers.format(Math.round(topChange.baseline)) +
-      " avg on other days in " + topChange.windowLabel + ".",
+      " avg on other days in " + topChange.windowLabel + "." + leadTag,
     );
   }
 

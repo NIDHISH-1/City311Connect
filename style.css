@@ -263,7 +263,8 @@ button.quality-link[aria-pressed="true"] {
 #changes tbody tr.active-focus td {
   background: #e2f2f3;
 }
-#changes-note {
+#changes-note,
+#changes-lead-note {
   margin-top: .6rem;
 }
 #borough-compare tbody tr.small-sample {

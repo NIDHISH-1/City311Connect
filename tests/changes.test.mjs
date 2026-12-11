@@ -35,15 +35,18 @@ for (const c of candidates) {
     `  ${c.day} (${c.weekday}) | ${c.problem}: count=${c.count}, baseline=${c.baseline.toFixed(1)}, ratio=${c.ratio?.toFixed(1)}x`,
   );
 }
-assert.ok(candidates.length >= 4);
-assert.ok(candidates.slice(0, 4).every(c => c.day === "2026-08-30"));
+assert.equal(candidates.length, 4);
+assert.ok(candidates.every(c => c.day === "2026-08-30"));
 
 const resNoise = candidates.find(c => c.problem === "Noise - Residential");
 const streetNoise = candidates.find(c => c.problem === "Noise - Street/Sidewalk");
 const commNoise = candidates.find(c => c.problem === "Noise - Commercial");
-assert.ok(resNoise && resNoise.count === 695 && Math.abs(resNoise.baseline - 119.333) < 0.2);
-assert.ok(streetNoise && streetNoise.count === 586 && Math.abs(streetNoise.baseline - 66.333) < 0.2);
-assert.ok(commNoise && commNoise.count === 127 && commNoise.baseline === 13);
+const vehNoise = candidates.find(c => c.problem === "Noise - Vehicle");
+assert.ok(resNoise && resNoise.count === 695 && Math.abs(resNoise.baseline - 119.333) < 0.2 && !resNoise.lead);
+assert.ok(streetNoise && streetNoise.count === 586 && Math.abs(streetNoise.baseline - 66.333) < 0.2 && !streetNoise.lead);
+assert.ok(commNoise && commNoise.count === 127 && commNoise.baseline === 13 && !commNoise.lead);
+assert.ok(vehNoise && vehNoise.count === 61 && vehNoise.baseline === 15 && vehNoise.lead === true);
+assert.equal(candidates.some(c => c.problem === "Building/Use"), false);
 assert.equal(candidates.some(c => c.problem === "Illegal Parking"), false);
 
 const first = candidates[0];

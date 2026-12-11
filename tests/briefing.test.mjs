@@ -31,4 +31,8 @@ assert.doesNotMatch(queensBriefing, /days old/i);
 const emptyBriefing = shiftBriefing([]);
 assert.match(emptyBriefing, /no dated requests loaded/i);
 
+const streetQueens = shiftBriefing(rows, {borough: "QUEENS", problem: "Noise - Street/Sidewalk"});
+console.log("\nShift briefing (QUEENS + Noise - Street/Sidewalk):\n" + streetQueens);
+assert.match(streetQueens, /\(lead, not a finding\)/);
+
 console.log("PART 3 SHIFT BRIEFING PASSED");

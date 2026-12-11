@@ -433,8 +433,17 @@ function showChanges(allRows, win, filters) {
     dayCell.append(button);
     tr.append(dayCell);
 
+    const problemCell = document.createElement("td");
+    problemCell.textContent = c.problem;
+    if (c.lead) {
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.textContent = "lead, not a finding";
+      problemCell.append(tag);
+    }
+    tr.append(problemCell);
+
     const cells = [
-      {text: c.problem},
       {text: numbers.format(c.count), num: true},
       {text: c.baseline.toFixed(1), num: true},
       {text: Number.isFinite(c.ratio) ? c.ratio.toFixed(1) + "×" : "—", num: true},
