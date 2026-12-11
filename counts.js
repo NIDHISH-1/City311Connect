@@ -217,3 +217,47 @@ export function boroughCompare(rows, {agency = null} = {}) {
   });
   return entries;
 }
+
+function formatTimeOfDay(stamp) {
+  const date = new Date(stamp);
+  const hours24 = date.getUTCHours();
+  const minutes = String(date.getUTCMinutes()).padStart(2, "0");
+  const period = hours24 >= 12 ? "PM" : "AM";
+  const hours12 = hours24 % 12 || 12;
+  return hours12 + ":" + minutes + " " + period;
+}
+
+export function sampleFacts(rows) {
+  const byDay = new Map();
+  for (const row of rows) {
+    if (!row.day || !Number.isFinite(row.createdStamp)) continue;
+    let entry = byDay.get(row.day);
+    if (!entry) {
+      entry = {day: row.day, count: 0, minStamp: row.createdStamp, maxStamp: row.createdStamp};
+      byDay.set(row.day, entry);
+    }
+    entry.count++;
+    if (row.createdStamp < entry.minStamp) entry.minStamp = row.createdStamp;
+    if (row.createdStamp > entry.maxStamp) entry.maxStamp = row.createdStamp;
+  }
+  const days = [...byDay.values()]
+    .sort((a, b) => a.day.localeCompare(b.day))
+    .map(entry => {
+      const startTime = formatTimeOfDay(entry.minStamp);
+      const endTime = formatTimeOfDay(entry.maxStamp);
+      return {
+        day: entry.day,
+        count: entry.count,
+        startTime,
+        endTime,
+        window: startTime + "–" + endTime,
+      };
+    });
+  return {
+    dayCount: days.length,
+    total: rows.length,
+    days,
+    asOf: asOf(rows),
+    quality: qualityNotes(rows),
+  };
+}

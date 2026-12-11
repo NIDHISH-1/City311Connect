@@ -72,6 +72,7 @@ select {
 .file-button:focus-within,
 button:focus-visible,
 select:focus-visible,
+summary:focus-visible,
 .table-scroll:focus-visible,
 footer a:focus-visible {
   outline: 3px solid #318e99;
@@ -333,6 +334,38 @@ tbody tr:nth-child(even) {
 .pager {
   justify-content: flex-end;
   margin-top: .85rem;
+}
+#limits {
+  margin-top: .8rem;
+}
+#limits summary {
+  font-size: 1rem;
+  font-weight: 650;
+  cursor: pointer;
+  list-style-position: inside;
+  border-radius: .25rem;
+}
+.limits-body {
+  margin-top: .75rem;
+  color: #2f4954;
+  font-size: .9rem;
+  line-height: 1.5;
+}
+.limits-body h3 {
+  font-size: .92rem;
+  font-weight: 650;
+  margin: .85rem 0 .35rem;
+  color: #172e39;
+}
+#limits-computed p + p {
+  margin-top: .35rem;
+}
+.limits-list {
+  margin: .5rem 0 0;
+  padding-left: 1.2rem;
+}
+.limits-list li + li {
+  margin-top: .25rem;
 }
 footer {
   margin-block: 1rem 1.5rem;

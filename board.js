@@ -1,11 +1,14 @@
 import {readRequests} from "./csv.js";
-import {asOf, boroughCompare, byBorough, daily, distinct, elapsedStats, prepare, qualityNotes, reviewGroups} from "./counts.js";
+import {asOf, boroughCompare, byBorough, daily, distinct, elapsedStats, prepare, qualityNotes, reviewGroups, sampleFacts} from "./counts.js";
 import {boroughChart, dayChart} from "./charts.js";
 
 const byId = id => document.getElementById(id);
 const numbers = new Intl.NumberFormat("en-US");
 const asOfDates = new Intl.DateTimeFormat("en-US", {
   month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+});
+const shortMonths = new Intl.DateTimeFormat("en-US", {
+  month: "short", timeZone: "UTC",
 });
 const pageSize = 12;
 const borough = byId("borough");
@@ -394,6 +397,57 @@ function showAsOf(rows) {
   el.textContent = "Status as of " + asOfDates.format(latest) + ". Unresolved = status not Closed, or no closed date.";
 }
 
+function formatDayLabels(days) {
+  let prevMonth = "";
+  let prevYear = "";
+  return days.map(entry => {
+    const [year, month, day] = entry.day.split("-");
+    const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+    const monthLabel = shortMonths.format(date);
+    const dayNum = String(Number(day));
+    const label = month === prevMonth && year === prevYear ? dayNum : monthLabel + " " + dayNum;
+    prevMonth = month;
+    prevYear = year;
+    return label;
+  });
+}
+
+function showLimits(rows) {
+  const container = byId("limits-computed");
+  const facts = sampleFacts(rows);
+  if (!facts.dayCount) {
+    const p = document.createElement("p");
+    p.textContent = "No dated requests loaded.";
+    container.replaceChildren(p);
+    return;
+  }
+  const labels = formatDayLabels(facts.days);
+  const sameCount = facts.days.every(d => d.count === facts.days[0].count);
+  const countText = sameCount
+    ? numbers.format(facts.days[0].count) + (facts.days[0].count === 1 ? " request" : " requests") + " each"
+    : facts.days.map(d => numbers.format(d.count)).join(", ") + " requests";
+  const sameWindow = facts.days.every(d => d.window === facts.days[0].window);
+  const windowText = sameWindow
+    ? "only from " + facts.days[0].window
+    : "only from " + facts.days.map((d, i) => labels[i] + " (" + d.window + ")").join("; ");
+
+  const coverage = document.createElement("p");
+  coverage.textContent = "This file covers " + numbers.format(facts.dayCount) +
+    (facts.dayCount === 1 ? " day" : " days") + " (" + labels.join(", ") + "), " +
+    countText + ", " + windowText + ".";
+
+  const notes = [];
+  if (facts.asOf !== null) notes.push("latest timestamp is " + asOfDates.format(facts.asOf));
+  if (facts.quality.blankClosed > 0) notes.push(numbers.format(facts.quality.blankClosed) + " blank closed dates");
+  if (facts.quality.badTimes > 0) notes.push(numbers.format(facts.quality.badTimes) + " negative close times");
+  if (facts.quality.statusMismatch > 0) notes.push(numbers.format(facts.quality.statusMismatch) + " status/date mismatches");
+  if (facts.quality.noBorough > 0) notes.push(numbers.format(facts.quality.noBorough) + " unspecified boroughs");
+
+  const summary = document.createElement("p");
+  summary.textContent = "File checks (" + numbers.format(facts.total) + " total rows): " + notes.join("; ") + ".";
+  container.replaceChildren(coverage, summary);
+}
+
 function showFile(text, title) {
   requests = prepare(readRequests(text));
 
@@ -405,6 +459,7 @@ function showFile(text, title) {
   byId("status").textContent = numbers.format(requests.length) + " requests loaded";
   showAsOf(requests);
   showQualityNotes(requests);
+  showLimits(requests);
   render();
 }
 
