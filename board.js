@@ -21,6 +21,7 @@ const reviewSort = byId("review-sort");
 const compareAgency = byId("compare-agency");
 const upload = byId("upload");
 let requests = [];
+let fileWindow = null;
 let currentLogRows = [];
 let focus = null;
 const copyTimers = new WeakMap();
@@ -389,10 +390,9 @@ function formatShortWeekday(day, weekday) {
   return shortDayDates.format(date) + " (" + weekday + ")";
 }
 
-function showChanges(visible) {
-  const win = commonWindow(visible);
-  const candidates = changeCandidates(visible);
-  const dayCount = distinct(visible, "day").length;
+function showChanges(allRows, win, filters) {
+  const candidates = changeCandidates(allRows, {window: win, filters});
+  const dayCount = distinct(allRows, "day").length;
   const rows = candidates.map(c => {
     const tr = document.createElement("tr");
     const isActive = focus?.kind === "change" && focus.day === c.day && focus.problem === c.problem;
@@ -586,11 +586,13 @@ function showBriefing() {
     problem: problem.value,
     asOf: asOf(requests),
     dayCount: distinct(requests, "day").length,
-    windowLabel: commonWindow(requests)?.label ?? null,
+    window: fileWindow,
+    windowLabel: fileWindow?.label ?? null,
   });
 }
 
 function render() {
+  const filters = {borough: borough.value, problem: problem.value};
   const visible = scopedRows();
   const problemRows = focusRows(requests, {problem: problem.value}, null);
   currentLogRows = focusRows(visible, {}, focus);
@@ -603,12 +605,11 @@ function render() {
   showBriefing();
   showReviewFirst(visible);
   showBoroughCompare(problemRows);
-  showChanges(visible);
+  showChanges(requests, fileWindow, filters);
   showQualityNotes(requests);
-  const win = commonWindow(visible);
-  const dayEntries = dayWindowCounts(visible, win);
-  byId("day-chart-title").textContent = win
-    ? "Requests by day within the common window (" + win.label + ")"
+  const dayEntries = visible.length ? dayWindowCounts(requests, fileWindow, filters) : [];
+  byId("day-chart-title").textContent = fileWindow
+    ? "Requests by day within the common window (" + fileWindow.label + ")"
     : "Requests by day within the common window";
   boroughChart(byId("borough-chart"), byBorough(visible));
   dayChart(byId("day-chart"), dayEntries);
@@ -784,6 +785,7 @@ function showLimits(rows) {
 
 function showFile(text, title) {
   requests = prepare(readRequests(text));
+  fileWindow = commonWindow(requests);
   clearFocus();
 
   currentPage = 0;

@@ -75,6 +75,20 @@ assert.equal(
   35,
 );
 
+const queensCounts = dayWindowCounts(sampleRows, win, {borough: "QUEENS"});
+const queensCandidates = changeCandidates(sampleRows, {window: win, filters: {borough: "QUEENS"}});
+const queensRes = queensCandidates.find(c => c.problem === "Noise - Residential");
+console.log("QUEENS dayWindowCounts:", JSON.stringify(queensCounts));
+console.log("QUEENS top change:", JSON.stringify(queensRes));
+assert.ok(queensCandidates.every(c => c.windowLabel === "12:00 AM–4:33 AM"));
+assert.ok(queensRes && queensRes.count === 255 && queensRes.windowLabel === "12:00 AM–4:33 AM");
+const queensBaseline = sampleRows.filter(
+  r => r.borough === "QUEENS" && r.problem === "Noise - Residential" &&
+    r.day !== "2026-08-30" &&
+    (r.createdStamp - Date.parse(r.day + "T00:00:00Z")) <= win.endMs,
+).length / 3;
+assert.ok(Math.abs(queensRes.baseline - queensBaseline) < 1e-9);
+
 const twoDays = sampleRows.filter(r => r.day === "2026-08-04" || r.day === "2026-08-12");
 assert.deepEqual(changeCandidates(twoDays), []);
 

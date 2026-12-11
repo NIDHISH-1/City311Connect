@@ -24,6 +24,8 @@ const queensBriefing = shiftBriefing(rows, {borough: "QUEENS"});
 console.log("\nShift briefing (QUEENS):\n" + queensBriefing);
 assert.match(queensBriefing, /\(QUEENS\)/);
 assert.match(queensBriefing, /DPR 48 of 95 \(50\.5%\)/);
+assert.match(queensBriefing, /Noise - Residential on Aug 30 \(Sun\) — 255 vs .* in 12:00 AM–4:33 AM\./);
+assert.match(queensBriefing, /4 sampled days, 12:00 AM–4:33 AM window/);
 assert.doesNotMatch(queensBriefing, /days old/i);
 
 const emptyBriefing = shiftBriefing([]);

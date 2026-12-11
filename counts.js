@@ -416,12 +416,16 @@ export function commonWindow(rows) {
   };
 }
 
-export function dayWindowCounts(rows, win = commonWindow(rows)) {
+export function dayWindowCounts(rows, win = commonWindow(rows), filters = {}) {
   if (!win) return [];
+  const borough = filters?.borough || "";
+  const problem = filters?.problem || "";
   const counts = new Map();
   for (const row of rows) {
     if (!row.day || !Number.isFinite(row.createdStamp)) continue;
     if (!counts.has(row.day)) counts.set(row.day, 0);
+    if (borough && row.borough !== borough) continue;
+    if (problem && row.problem !== problem) continue;
     if (timeOfDayMs(row.createdStamp) <= win.endMs) {
       counts.set(row.day, counts.get(row.day) + 1);
     }
@@ -431,9 +435,17 @@ export function dayWindowCounts(rows, win = commonWindow(rows)) {
     .map(day => ({day, weekday: dayWeekday(day), count: counts.get(day)}));
 }
 
-export function changeCandidates(rows, {minCount = 30, ratio = 2, top = 5} = {}) {
-  const win = commonWindow(rows);
+export function changeCandidates(rows, {
+  minCount = 30,
+  ratio = 2,
+  top = 5,
+  window = undefined,
+  filters = {},
+} = {}) {
+  const win = window !== undefined ? window : commonWindow(rows);
   if (!win) return [];
+  const boroughFilter = filters?.borough || "";
+  const problemFilter = filters?.problem || "";
   const daySet = new Set();
   const byDayProblem = new Map();
   const problemTotals = new Map();
@@ -442,6 +454,8 @@ export function changeCandidates(rows, {minCount = 30, ratio = 2, top = 5} = {})
     if (!row.day || !Number.isFinite(row.createdStamp)) continue;
     daySet.add(row.day);
     if (timeOfDayMs(row.createdStamp) > win.endMs) continue;
+    if (boroughFilter && row.borough !== boroughFilter) continue;
+    if (problemFilter && row.problem !== problemFilter) continue;
     const problem = (row.problem || "").trim();
     if (!problem) continue;
     const key = row.day + "\0" + problem;
@@ -492,6 +506,7 @@ export function shiftBriefing(rows, context = {}) {
     return "Shift briefing — no dated requests loaded.";
   }
 
+  const win = context?.window !== undefined ? context.window : commonWindow(rows);
   const scopeParts = [];
   if (borough) scopeParts.push(borough);
   if (problem) scopeParts.push(problem);
@@ -507,7 +522,7 @@ export function shiftBriefing(rows, context = {}) {
       ).join("; ")
     : "Top desks to review (min 20 requests): none with at least 20 requests.";
 
-  const topChange = changeCandidates(scoped, {top: 1})[0];
+  const topChange = changeCandidates(rows, {top: 1, window: win, filters: {borough, problem}})[0];
   const lines = [header, deskLine];
   if (topChange) {
     const dayDate = new Date(Date.parse(topChange.day + "T00:00:00Z"));
@@ -520,7 +535,7 @@ export function shiftBriefing(rows, context = {}) {
   }
 
   const dayCount = Number.isFinite(context?.dayCount) ? context.dayCount : daily(rows).length;
-  const winLabel = context?.windowLabel ?? commonWindow(rows)?.label ?? null;
+  const winLabel = context?.windowLabel ?? win?.label ?? null;
   const windowPart = winLabel ? ", " + winLabel + " window" : "";
   lines.push(
     "Limits: Based on " + usNumbers.format(dayCount) +
