@@ -13,14 +13,14 @@ Open `http://127.0.0.1:8000/`. The dashboard loads `data/requests.csv` (`8,000` 
 ## Panels
 
 - **Totals**: Matching request count and **Median time to close (closed requests only)** with `p90` and closed `n`.
-- **Review first**: Ranks groups (`>= 20` requests; smaller groups counted below the table) by **Share unresolved**, **Unresolved count**, or **Oldest unresolved age**, grouped by **Agency** or **Agency + problem**. Responds to the **Borough** filter and ignores **Problem**.
+- **Review first**: Ranks groups (`>= 20` requests; smaller groups counted below the table) by **Share unresolved**, **Unresolved count**, or **Oldest unresolved age**, grouped by **Agency** or **Agency + problem**. Responds to **Borough** and ignores **Problem**. Activating a row focuses the **Request log** on that group's unresolved rows, sorted oldest first (`Age (days)` descending).
 - **Compare boroughs**: Shows `% unresolved` bars (`0–100%`), request/unresolved counts, median/p90 close hours, `closed n`, and **NYPD share** (hidden when **Compare within** selects an agency). Respects **Problem** and ignores **Borough**; clicking a borough filters the page to it.
-- **Charts & Request log**: Daily and borough bar charts (starting at `0`) plus a sortable, paginated request table.
+- **Charts & Request log**: Daily and borough bar charts (starting at `0`), plus a sortable, paginated request table with an **Age (days)** column for unresolved rows. When focused from **Review first**, a banner shows the focused count with a **Clear** button and a copyable handoff summary (**Copy**). **Download CSV** exports all rows in the current log view (`city311-<agency or "all">-<asOf>.csv`) with RFC-4180 quoting and `= + - @` formula-prefix neutralization.
 - **What this can and can't tell you**: Collapsible (`<details open>`) panel computing days, per-day created-time windows, `asOf`, quality counts, fixed caveats, and next steps.
 
 ## Definitions
 
-- **As-of date (`asOf`)**: Latest `Created Date` or `Closed Date` in the loaded file (`Dec 4, 2026` in the sample). Unresolved ages are measured against `asOf`, never the current wall-clock date.
+- **Latest date (`asOf`)**: Latest `Created Date` or `Closed Date` in the loaded file (`Dec 4, 2026` in the sample). Unresolved ages are measured against `asOf`, never the current wall-clock date.
 - **Unresolved**: `Status` (trimmed, lowercased) is not `"closed"`, **or** `Closed Date` is blank/unparseable (`296` rows in the sample).
 - **Median / p90 close time**: Linear-interpolated 50th and 90th percentiles over rows with valid `Closed Date >= Created Date` (`n = 7,732`, median `3.7 h`, p90 `308.0 h`; `257` blank closed dates and `11` negative close times are excluded from close-time stats).
 
