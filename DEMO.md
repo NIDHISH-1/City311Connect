@@ -30,8 +30,8 @@
 7. **The limits section (0:46–0:53)**
    Expand/point to **What this can and can't tell you**: `4` days (`Aug 4, 12, 21, 30`), `2,000` requests each, `Aug 4 (12:00 AM–8:40 AM)`, `Aug 12 (12:00 AM–8:51 AM)`, `Aug 21 (12:00 AM–8:38 AM)`, `Aug 30 (12:00 AM–4:33 AM)`, fixed caveats, and **Next steps**.
 
-8. **Load `tests/fixtures/shifted-35d.csv` (0:53–1:00)**
-   Click **Open CSV** and load `tests/fixtures/shifted-35d.csv` (generate fixtures first via `node tests/make-fixtures.mjs`). The focus resets, **Latest date in this file** updates to **Jan 8, 2027**, the `4` days shift 35 days forward (`Sep 8, 16, 25, Oct 4`, same `647 / 677 / 728 / 2,000` common-window counts), and unresolved count remains `296`.
+8. **Verify another extract via tests (`tests/fixtures/shifted-35d.csv`, 0:53–1:00)**
+   Run `node tests/run-all.mjs` (which generates `tests/fixtures/shifted-35d.csv` and loads every fixture through `board.js`). On the 35-day shifted extract, **Latest date in this file** updates to **Jan 8, 2027**, the `4` days shift 35 days forward (`Sep 8, 16, 25, Oct 4`, same `647 / 677 / 728 / 2,000` common-window counts), and unresolved count remains `296`.
 
 ---
 

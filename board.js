@@ -913,20 +913,22 @@ compareAgency.addEventListener("change", render);
 byId("prev").addEventListener("click", () => { currentPage--; render(); });
 byId("next").addEventListener("click", () => { currentPage++; render(); });
 
-upload.addEventListener("change", async () => {
-  const file = upload.files[0];
-  if (!file) return;
-  const version = ++loadVersion;
-  upload.value = "";
-  try {
-    const text = await file.text();
-    if (version === loadVersion) showFile(text, file.name);
-  } catch (error) {
-    if (version === loadVersion) {
-      byId("status").textContent = "Could not load " + file.name + ": " + (error?.message || error);
+if (upload) {
+  upload.addEventListener("change", async () => {
+    const file = upload.files[0];
+    if (!file) return;
+    const version = ++loadVersion;
+    upload.value = "";
+    try {
+      const text = await file.text();
+      if (version === loadVersion) showFile(text, file.name);
+    } catch (error) {
+      if (version === loadVersion) {
+        byId("status").textContent = "Could not load " + file.name + ": " + (error?.message || error);
+      }
     }
-  }
-});
+  });
+}
 
 async function openSample() {
   try {
@@ -935,7 +937,7 @@ async function openSample() {
     const text = await response.text();
     if (!loadVersion) showFile(text, "NYC Open Data · August request sample");
   } catch (error) {
-    if (!loadVersion) byId("status").textContent = error.message + " Use Open CSV to choose a file.";
+    if (!loadVersion) byId("status").textContent = error.message;
   }
 }
 

@@ -44,7 +44,6 @@ h2 {
   margin-top: .4rem;
   overflow-wrap: anywhere;
 }
-.file-button,
 button,
 select {
   min-height: 2.65rem;
@@ -52,24 +51,6 @@ select {
   border: 1px solid #9eb0b8;
   font: inherit;
 }
-.file-button {
-  display: inline-flex;
-  align-items: center;
-  position: relative;
-  flex: none;
-  padding: .4rem .85rem;
-  background: #f9fdfd;
-  color: #17434d;
-  cursor: pointer;
-}
-.file-button input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-.file-button:focus-within,
 button:focus-visible,
 select:focus-visible,
 summary:focus-visible,
@@ -100,8 +81,7 @@ select, button {
 button {
   cursor: pointer;
 }
-button:not(:disabled):hover,
-.file-button:hover {
+button:not(:disabled):hover {
   background: #e2f2f3;
 }
 button:disabled {
@@ -519,9 +499,6 @@ footer a {
 @media (max-width: 390px) {
   .header-row {
     gap: .55rem;
-  }
-  .file-button {
-    padding-inline: .55rem;
   }
 }
 th button {
