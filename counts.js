@@ -9,32 +9,31 @@ function clock(year, month, day, hours, minutes, seconds) {
   return value.getTime();
 }
 
-function timestamp(text, createdColumn = false) {
+function timestamp(text) {
   const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?$/.exec(text);
   if (iso) return clock(...iso.slice(1).map(part => Number(part || 0)));
 
   const parts = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([AP]M))?)?$/i.exec(text);
   if (!parts) return null;
-  const [, first, second, year, h, m, s, period] = parts;
+  const [, month, day, year, h, m, s, period] = parts;
   let hours = Number(h || 0);
   if (period) {
     if (hours < 1 || hours > 12) return null;
     hours = hours % 12 + (period.toUpperCase() === "PM" ? 12 : 0);
   }
-  const [month, day] = createdColumn ? [second, first] : [first, second];
   return clock(Number(year), Number(month), Number(day), hours, Number(m || 0), Number(s || 0));
 }
 
 export function prepare(rows) {
   return rows.map(row => {
-    const start = timestamp(row.created, true);
+    const start = timestamp(row.created);
     const end = timestamp(row.closed);
     return {
       ...row,
       borough: row.borough.toUpperCase(),
-      createdStamp: timestamp(row.created),
+      createdStamp: start,
       day: start === null ? "" : new Date(start).toISOString().slice(0, 10),
-      elapsed: end === null ? 0 : (end - timestamp(row.created)) / hour,
+      elapsed: start === null || end === null ? 0 : (end - start) / hour,
     };
   });
 }
