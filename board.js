@@ -182,7 +182,9 @@ upload.addEventListener("change", async () => {
     const text = await file.text();
     if (version === loadVersion) showFile(text, file.name);
   } catch (error) {
-    if (version === loadVersion) byId("status").textContent = error.message;
+    if (version === loadVersion) {
+      byId("status").textContent = "Could not load " + file.name + ": " + (error?.message || error);
+    }
   }
 });
 

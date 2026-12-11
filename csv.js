@@ -62,16 +62,25 @@ const columns = {
 
 export function readRequests(text) {
   const [header, ...records] = csvRecords(text);
-  if (!header) return [];
+  if (!header) throw new Error("The CSV file is empty.");
   const names = header.map(name => name.trim().toLowerCase());
-  const index = Object.fromEntries(Object.entries(columns).map(([field, aliases]) => {
+  const missing = [];
+  const index = {};
+  for (const [field, aliases] of Object.entries(columns)) {
     const position = names.findIndex(name => aliases.includes(name));
-    if (position === -1) throw new Error("Missing column: " + aliases[0]);
-    return [field, position];
-  }));
+    if (position === -1) missing.push(aliases[0]);
+    else index[field] = position;
+  }
+  if (missing.length) {
+    const label = missing.length === 1 ? "Missing column: " : "Missing columns: ";
+    throw new Error(label + missing.join(", "));
+  }
   return records.map((fields, row) => {
     if (fields.length !== header.length) {
-      throw new Error("Unexpected field count in record " + (row + 2) + ".");
+      throw new Error(
+        "Unexpected field count in row " + (row + 2) +
+        " (expected " + header.length + ", got " + fields.length + ").",
+      );
     }
     return Object.fromEntries(Object.entries(index).map(([field, position]) => [
       field, fields[position].trim(),
