@@ -488,6 +488,16 @@ function showFocusBanner(count, visible) {
     return;
   }
 
+  if (focus.kind === "quality") {
+    banner.hidden = false;
+    byId("focus-text").textContent = "Showing " + numbers.format(count) +
+      (count === 1 ? " request" : " requests") + ": " + focus.label;
+    handoffBox.hidden = true;
+    byId("handoff-text").textContent = "";
+    byId("copy-status").textContent = "";
+    return;
+  }
+
   if (focus.kind === "change") {
     const dayLabel = formatShortWeekday(focus.day, focus.weekday);
     const parts = [dayLabel + " · " + focus.problem + ", " + focus.windowLabel];
@@ -575,6 +585,7 @@ function render() {
   showReviewFirst(visible);
   showBoroughCompare(problemRows);
   showChanges(visible);
+  showQualityNotes(requests);
   const win = commonWindow(visible);
   const dayEntries = dayWindowCounts(visible, win);
   byId("day-chart-title").textContent = win
@@ -596,35 +607,78 @@ function showQualityNotes(rows) {
   } = qualityNotes(rows);
   const items = [];
   if (blankClosed > 0) {
-    items.push(numbers.format(blankClosed) + (blankClosed === 1 ? " request" : " requests") +
-      " with a blank Closed Date");
+    items.push({
+      issue: "blankClosed",
+      label: "blank Closed Date",
+      text: numbers.format(blankClosed) + (blankClosed === 1 ? " request" : " requests") +
+        " with a blank Closed Date",
+    });
   }
   if (unreadableCreated > 0) {
-    items.push(numbers.format(unreadableCreated) + (unreadableCreated === 1 ? " request" : " requests") +
-      " with a blank or unreadable Created Date (excluded from day charts, ages, and close-time stats)");
+    items.push({
+      issue: "unreadableCreated",
+      label: "blank or unreadable Created Date",
+      text: numbers.format(unreadableCreated) + (unreadableCreated === 1 ? " request" : " requests") +
+        " with a blank or unreadable Created Date (excluded from day charts, ages, and close-time stats)",
+    });
   }
   if (unreadableClosed > 0) {
-    items.push(numbers.format(unreadableClosed) + (unreadableClosed === 1 ? " request" : " requests") +
-      " with an unreadable Closed Date (excluded from close-time stats)");
+    items.push({
+      issue: "unreadableClosed",
+      label: "unreadable Closed Date",
+      text: numbers.format(unreadableClosed) + (unreadableClosed === 1 ? " request" : " requests") +
+        " with an unreadable Closed Date (excluded from close-time stats)",
+    });
   }
   if (badTimes > 0) {
-    items.push(numbers.format(badTimes) + (badTimes === 1 ? " request" : " requests") +
-      " that close before they were created");
+    items.push({
+      issue: "badTimes",
+      label: "closes before created",
+      text: numbers.format(badTimes) + (badTimes === 1 ? " request" : " requests") +
+        " that close before they were created",
+    });
   }
   if (noBorough > 0) {
-    items.push(numbers.format(noBorough) + (noBorough === 1 ? " request" : " requests") +
-      ' whose Borough is "Unspecified" or blank');
+    items.push({
+      issue: "noBorough",
+      label: 'Borough "Unspecified" or blank',
+      text: numbers.format(noBorough) + (noBorough === 1 ? " request" : " requests") +
+        ' whose Borough is "Unspecified" or blank',
+    });
   }
   if (statusMismatch > 0) {
-    items.push(numbers.format(statusMismatch) + (statusMismatch === 1 ? " request" : " requests") +
-      " with a Status/Closed Date mismatch");
+    items.push({
+      issue: "statusMismatch",
+      label: "Status/Closed Date mismatch",
+      text: numbers.format(statusMismatch) + (statusMismatch === 1 ? " request" : " requests") +
+        " with a Status/Closed Date mismatch",
+    });
   }
   const nodes = [];
   if (items.length) {
     const list = document.createElement("ul");
-    for (const text of items) {
+    for (const item of items) {
       const li = document.createElement("li");
-      li.textContent = text;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "quality-link";
+      button.textContent = item.text;
+      button.setAttribute(
+        "aria-pressed",
+        focus?.kind === "quality" && focus.issue === item.issue ? "true" : "false",
+      );
+      button.addEventListener("click", () => {
+        borough.value = "";
+        problem.value = "";
+        focus = {kind: "quality", issue: item.issue, label: item.label};
+        sortField = "createdStamp";
+        sortDirection = -1;
+        updateSortLabels();
+        newView();
+        byId("request-panel").scrollIntoView?.({behavior: "smooth", block: "start"});
+        byId("focus-banner").focus?.({preventScroll: true});
+      });
+      li.append(button);
       list.append(li);
     }
     nodes.push(list);
@@ -750,7 +804,9 @@ byId("download-csv").addEventListener("click", () => {
     ? focus.agency.toLowerCase().replace(/[^a-z0-9_-]+/g, "-")
     : focus?.kind === "change"
       ? focus.day
-      : "all";
+      : focus?.kind === "quality"
+        ? focus.issue.toLowerCase()
+        : "all";
   const sorted = [...currentLogRows].sort(compareRows);
   const blob = new Blob([toCsv(sorted, latest)], {type: "text/csv;charset=utf-8"});
   const url = URL.createObjectURL(blob);

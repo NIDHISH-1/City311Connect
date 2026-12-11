@@ -116,20 +116,31 @@ export function elapsedStats(rows) {
   };
 }
 
+const qualityPredicates = {
+  blankClosed: row => !row.closed,
+  unreadableCreated: row => row.createdStamp === null,
+  unreadableClosed: row => Boolean((row.closed || "").trim()) && row.closedStamp === null,
+  badTimes: row => Boolean(row.badTimes),
+  noBorough: row => !row.borough || row.borough.toUpperCase() === "UNSPECIFIED",
+  statusMismatch: row => Boolean(row.statusMismatch),
+};
+
+export function qualityMatches(row, issue) {
+  const predicate = qualityPredicates[issue];
+  return predicate ? predicate(row) : false;
+}
+
 export function qualityNotes(rows) {
-  const blankClosed = rows.filter(row => !row.closed).length;
-  const badTimes = rows.filter(row => row.badTimes).length;
-  const noBorough = rows.filter(row => !row.borough || row.borough.toUpperCase() === "UNSPECIFIED").length;
-  const statusMismatch = rows.filter(row => row.statusMismatch).length;
-  const unreadableCreated = rows.filter(row => row.createdStamp === null).length;
-  const unreadableClosed = rows.filter(row =>
-    Boolean((row.closed || "").trim()) && row.closedStamp === null,
-  ).length;
   const days = daily(rows);
   const flatDays = days.length > 1 && days.every(([, count]) => count === days[0][1]);
   return {
-    blankClosed, badTimes, noBorough, statusMismatch,
-    unreadableCreated, unreadableClosed, flatDays,
+    blankClosed: rows.filter(qualityPredicates.blankClosed).length,
+    badTimes: rows.filter(qualityPredicates.badTimes).length,
+    noBorough: rows.filter(qualityPredicates.noBorough).length,
+    statusMismatch: rows.filter(qualityPredicates.statusMismatch).length,
+    unreadableCreated: rows.filter(qualityPredicates.unreadableCreated).length,
+    unreadableClosed: rows.filter(qualityPredicates.unreadableClosed).length,
+    flatDays,
   };
 }
 
@@ -284,6 +295,9 @@ export function focusRows(rows, filters = {}, focus = null) {
     if (borough && row.borough !== borough) return false;
     if (problem && row.problem !== problem) return false;
     if (focus) {
+      if (focus.kind === "quality") {
+        return qualityMatches(row, focus.issue);
+      }
       if (focus.kind === "change") {
         if (row.day !== focus.day) return false;
         if (row.problem !== focus.problem) return false;

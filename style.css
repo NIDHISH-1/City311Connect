@@ -132,6 +132,23 @@ button:disabled {
   margin: 0;
   padding-left: 1.2rem;
 }
+#quality-notes li + li {
+  margin-top: .25rem;
+}
+button.quality-link {
+  border: 0;
+  background: transparent;
+  padding: .15rem .3rem;
+  min-height: 2rem;
+  color: #164b66;
+  text-align: left;
+  text-decoration: underline;
+  font-weight: 550;
+}
+button.quality-link:hover,
+button.quality-link[aria-pressed="true"] {
+  background: #e2f2f3;
+}
 #quality-notes ul + p {
   margin-top: .35rem;
 }
