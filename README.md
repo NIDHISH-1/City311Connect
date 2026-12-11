@@ -1,6 +1,6 @@
 # City 311 Connect
 
-A static, zero-dependency vanilla JS dashboard for morning 311 operations triage. It supports one core decision: **which agency (or agency + problem) desk to review first** based on default **% unresolved** ranking (with options to sort by unresolved count or oldest unresolved age), while flagging sample limits and cross-borough differences.
+A static, zero-dependency vanilla JS dashboard for morning 311 operations triage. It supports one core decision: **which agency (or agency + problem) desk to review first** based on default **% unresolved** ranking (with options to sort by unresolved count or oldest unresolved age), while flagging sample limits, single-day changes, and cross-borough differences.
 
 ## Run locally
 
@@ -12,10 +12,12 @@ Open `http://127.0.0.1:8000/`. The dashboard loads `data/requests.csv` (`8,000` 
 
 ## Panels
 
+- **Status, Quality Notes & Shift Briefing**: Shows loaded row count, the latest date (`asOf`), clickable data-quality notes (blank closed date, unreadable created/closed date, negative close times, unspecified borough, status/date mismatch) that filter the **Request log** when clicked, and **Copy shift briefing** with a collapsible preview (`shiftBriefing()`).
 - **Totals**: Matching request count and **Median time to close (closed requests only)** with `p90` and closed `n`.
 - **Review first**: Ranks groups (`>= 20` requests; smaller groups counted below the table) by **Share unresolved**, **Unresolved count**, or **Oldest unresolved age**, grouped by **Agency** or **Agency + problem**. Responds to the **Borough** and **Problem** filters. Activating a row focuses the **Request log** on that group's unresolved rows, sorted oldest first (`Age (days)` descending).
 - **Compare boroughs**: Shows `% unresolved` bars (`0–100%`), request/unresolved counts, median/p90 close hours, `closed n`, and **NYPD share** (hidden when **Compare within** selects an agency). Respects **Problem** and ignores **Borough**; clicking a borough filters the page to it.
-- **Charts & Request log**: Daily and borough bar charts (starting at `0`), plus a sortable, paginated request table with an **Age (days)** column for unresolved rows. When focused from **Review first**, a banner shows the focused count with a **Clear** button and a copyable handoff summary (**Copy**). **Download CSV** exports all rows in the current log view (`city311-<agency or "all">-<asOf>.csv`) with RFC-4180 quoting and `= + - @` formula-prefix neutralization.
+- **Changes worth checking**: Compares each sampled day against the mean of the other days within the common created-time window (`>= 30` requests and `>= 2×` `max(baseline, 1)` across `>= 3` sampled days). Clicking a row focuses the **Request log** on that day + problem within the common window and offers a copyable handoff note.
+- **Charts & Request log**: **Requests by borough** (raw counts) and **Requests by day within the common window** (zero-based, weekday labels, cut to `12:00 AM–4:33 AM` on the sample), plus a sortable, paginated request table with **Age (days)**, focus banner + **Clear**, **Copy** handoff sentence, and **Download CSV** (`\r\n`, RFC-4180 quoting, `= + - @` neutralization).
 - **What this can and can't tell you**: Collapsible (`<details open>`) panel computing days, per-day created-time windows, `asOf`, quality counts, fixed caveats, and next steps.
 
 ## Definitions
@@ -26,7 +28,7 @@ Open `http://127.0.0.1:8000/`. The dashboard loads `data/requests.csv` (`8,000` 
 
 ## Limits
 
-The bundled extract holds only the first `2,000` requests of `4` days (`Aug 4, 12, 21, 30, 2026`) from early morning windows (`12:00 AM`–`8:51 AM`; `4:33 AM` on `Aug 30`). Daily totals are not comparable, and counts are not adjusted for population or full-day volume.
+The bundled extract holds only the first `2,000` requests of `4` days (`Aug 4, 12, 21, 30, 2026`). Only `12:00 AM–4:33 AM` is covered across all `4` days; counts are not adjusted for population or full-day volume.
 
 ## Tests
 
