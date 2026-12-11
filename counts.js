@@ -28,12 +28,15 @@ export function prepare(rows) {
   return rows.map(row => {
     const start = timestamp(row.created);
     const end = timestamp(row.closed);
+    const badTimes = start !== null && end !== null && end < start;
+    const elapsed = start === null || end === null || badTimes ? null : (end - start) / hour;
     return {
       ...row,
       borough: row.borough.toUpperCase(),
       createdStamp: start,
       day: start === null ? "" : new Date(start).toISOString().slice(0, 10),
-      elapsed: start === null || end === null ? 0 : (end - start) / hour,
+      elapsed,
+      ...(badTimes ? {badTimes: true} : {}),
     };
   });
 }
@@ -60,8 +63,20 @@ export function byBorough(rows) {
   return countBy(rows, "borough").sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
-export function meanElapsed(rows) {
-  const times = rows.map(row => row.elapsed).filter(Number.isFinite);
+function quantile(sorted, q) {
+  const pos = (sorted.length - 1) * q;
+  const base = Math.floor(pos);
+  const rest = pos - base;
+  const next = sorted[base + 1] ?? sorted[base];
+  return sorted[base] + rest * (next - sorted[base]);
+}
+
+export function elapsedStats(rows) {
+  const times = rows.map(row => row.elapsed).filter(Number.isFinite).sort((a, b) => a - b);
   if (!times.length) return null;
-  return times.reduce((sum, time) => sum + time, 0) / times.length;
+  return {
+    median: quantile(times, 0.5),
+    p90: quantile(times, 0.9),
+    n: times.length,
+  };
 }

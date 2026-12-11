@@ -1,5 +1,5 @@
 import {readRequests} from "./csv.js";
-import {byBorough, daily, distinct, meanElapsed, prepare} from "./counts.js";
+import {byBorough, daily, distinct, elapsedStats, prepare} from "./counts.js";
 import {boroughChart, dayChart} from "./charts.js";
 
 const byId = id => document.getElementById(id);
@@ -99,7 +99,11 @@ function render() {
   const visible = requests.filter(row => (!borough.value || row.borough === borough.value) &&
     (!problem.value || row.problem === problem.value));
   byId("count").textContent = numbers.format(visible.length);
-  byId("elapsed").textContent = hoursText(meanElapsed(visible));
+  const stats = elapsedStats(visible);
+  byId("elapsed").textContent = stats ? hoursText(stats.median) : "—";
+  byId("elapsed-meta").textContent = stats
+    ? "p90 " + hoursText(stats.p90) + " · n = " + numbers.format(stats.n)
+    : "";
   boroughChart(byId("borough-chart"), byBorough(visible));
   dayChart(byId("day-chart"), daily(visible));
   showTable(visible);
