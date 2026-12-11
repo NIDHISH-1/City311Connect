@@ -6,21 +6,10 @@ import {fileURLToPath} from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const fixturesDir = path.join(root, "tests", "fixtures");
-const fixtureNames = [
-  "iso-api.csv",
-  "shifted-35d.csv",
-  "blank-closed-extra.csv",
-  "reordered-extra-cols.csv",
-  "quoted-fields.csv",
-  "missing-agency.csv",
-  "bom-lf.csv",
-  "header-only.csv",
-  "empty.csv",
-];
-
-if (fixtureNames.some(name => !fs.existsSync(path.join(fixturesDir, name)))) {
+if (!fs.existsSync(fixturesDir) || !fs.readdirSync(fixturesDir).some(name => name.endsWith(".csv"))) {
   execFileSync(process.execPath, [path.join(root, "tests", "make-fixtures.mjs")], {stdio: "inherit"});
 }
+const fixtureNames = fs.readdirSync(fixturesDir).filter(name => name.endsWith(".csv")).sort();
 
 const elements = new Map();
 function createEl(tag, id = "") {
@@ -136,40 +125,40 @@ try {
     await upload.dispatch("change");
   };
 
-  await loadFixture("iso-api.csv");
-  assert.equal(getId("count").textContent, "8,000");
-
-  await loadFixture("shifted-35d.csv");
-  assert.equal(getId("count").textContent, "8,000");
-  assert.match(getId("as-of").textContent, /Jan 8, 2027/);
-
-  await loadFixture("blank-closed-extra.csv");
-  assert.equal(getId("count").textContent, "8,000");
-
-  await loadFixture("reordered-extra-cols.csv");
-  assert.equal(getId("count").textContent, "8,000");
-
-  await loadFixture("quoted-fields.csv");
-  assert.equal(getId("count").textContent, "8,000");
-
-  await loadFixture("missing-agency.csv");
-  assert.match(getId("status").textContent, /\bagency\b/i);
-  assert.equal(getId("count").textContent, "8,000");
-  assert.equal(getId("source-name").textContent, "quoted-fields.csv");
-
-  await loadFixture("bom-lf.csv");
-  assert.equal(getId("count").textContent, "8,000");
+  let lastGoodSource = getId("source-name").textContent;
+  let lastGoodCount = getId("count").textContent;
+  const loadedFixtures = [];
+  for (const name of fixtureNames) {
+    if (name === "header-only.csv" || name === "empty.csv") continue;
+    await loadFixture(name);
+    loadedFixtures.push(name);
+    if (name === "missing-agency.csv") {
+      assert.match(getId("status").textContent, /\bagency\b/i);
+      assert.equal(getId("count").textContent, lastGoodCount);
+      assert.equal(getId("source-name").textContent, lastGoodSource);
+    } else {
+      assert.equal(getId("count").textContent, "8,000");
+      assert.equal(getId("status").textContent, "8,000 requests loaded");
+      if (name === "shifted-35d.csv") assert.match(getId("as-of").textContent, /Jan 8, 2027/);
+      if (name === "unreadable-and-z.csv") assert.equal(getId("quality-notes").hidden, false);
+      lastGoodSource = name;
+      lastGoodCount = "8,000";
+    }
+  }
 
   await loadFixture("header-only.csv");
+  loadedFixtures.push("header-only.csv");
   assert.equal(getId("count").textContent, "0");
   assert.equal(getId("status").textContent, "0 requests loaded");
 
   await loadFixture("empty.csv");
+  loadedFixtures.push("empty.csv");
   assert.match(getId("status").textContent, /empty/i);
   assert.equal(getId("source-name").textContent, "header-only.csv");
 
+  assert.equal(loadedFixtures.length, fixtureNames.length);
   assert.equal(consoleErrors.length, 0, "unexpected console.error calls: " + consoleErrors.join("; "));
-  console.log("PASS: board.js loaded sample and all 9 fixtures via file input with 0 console errors");
+  console.log(`PASS: board.js loaded sample and all ${loadedFixtures.length} fixtures via file input with 0 console errors`);
 } finally {
   console.error = originalConsoleError;
 }
