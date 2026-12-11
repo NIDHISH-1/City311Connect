@@ -380,7 +380,11 @@ function showBoroughCompare(problemRows) {
   }
 }
 
-function showFocusBanner(count, boroughRows) {
+function scopedRows() {
+  return focusRows(requests, {borough: borough.value, problem: problem.value}, null);
+}
+
+function showFocusBanner(count, visible) {
   const banner = byId("focus-banner");
   const handoffBox = byId("handoff-box");
   if (!focus) {
@@ -393,19 +397,20 @@ function showFocusBanner(count, boroughRows) {
   }
   const parts = [focus.agency];
   if (focus.problem) parts.push(focus.problem);
+  if (problem.value && problem.value !== focus.problem) parts.push(problem.value);
   if (borough.value) parts.push(borough.value);
   banner.hidden = false;
   byId("focus-text").textContent = "Showing " + numbers.format(count) +
     (count === 1 ? " unresolved request" : " unresolved requests") + ": " + parts.join(" · ");
 
-  const matched = boroughRows.filter(row =>
+  const matched = visible.filter(row =>
     row.agency === focus.agency && (focus.problem === null || row.problem === focus.problem),
   );
   const total = matched.length;
   const unresolved = matched.filter(row => row.unresolved).length;
   const group = {
     agency: focus.agency,
-    problem: focus.problem,
+    problem: focus.problem || problem.value || null,
     total,
     unresolved,
     share: total ? unresolved / total : 0,
@@ -427,22 +432,20 @@ function clearFocus() {
 }
 
 function render() {
-  const filters = {borough: borough.value, problem: problem.value};
-  const boroughRows = focusRows(requests, {borough: borough.value}, null);
+  const visible = scopedRows();
   const problemRows = focusRows(requests, {problem: problem.value}, null);
-  const visible = focusRows(requests, filters, null);
-  currentLogRows = focusRows(requests, filters, focus);
+  currentLogRows = focusRows(visible, {}, focus);
   byId("count").textContent = numbers.format(visible.length);
   const stats = elapsedStats(visible);
   byId("elapsed").textContent = stats ? hoursText(stats.median) : "—";
   byId("elapsed-meta").textContent = stats
     ? "p90 " + hoursText(stats.p90) + " · n = " + numbers.format(stats.n)
     : "";
-  showReviewFirst(boroughRows);
+  showReviewFirst(visible);
   showBoroughCompare(problemRows);
   boroughChart(byId("borough-chart"), byBorough(visible));
   dayChart(byId("day-chart"), daily(visible));
-  showFocusBanner(currentLogRows.length, boroughRows);
+  showFocusBanner(currentLogRows.length, visible);
   byId("download-csv").disabled = currentLogRows.length === 0;
   showTable(currentLogRows);
 }
@@ -644,15 +647,9 @@ byId("copy-handoff").addEventListener("click", async () => {
 });
 borough.addEventListener("change", newView);
 problem.addEventListener("change", newView);
-reviewGroup.addEventListener("change", () => showReviewFirst(
-  requests.filter(row => !borough.value || row.borough === borough.value),
-));
-reviewSort.addEventListener("change", () => showReviewFirst(
-  requests.filter(row => !borough.value || row.borough === borough.value),
-));
-compareAgency.addEventListener("change", () => showBoroughCompare(
-  requests.filter(row => !problem.value || row.problem === problem.value),
-));
+reviewGroup.addEventListener("change", () => showReviewFirst(scopedRows()));
+reviewSort.addEventListener("change", () => showReviewFirst(scopedRows()));
+compareAgency.addEventListener("change", render);
 byId("prev").addEventListener("click", () => { currentPage--; render(); });
 byId("next").addEventListener("click", () => { currentPage++; render(); });
 

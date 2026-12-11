@@ -111,3 +111,37 @@ const scopedHandoff = handoffText(
 assert.ok(scopedHandoff.startsWith("DPR · Damaged Tree · QUEENS: 10 of 40 requests (25.0%) unresolved"));
 
 console.log("PART 2 CSV EXPORT AND HANDOFF PASSED");
+
+// Consistent Problem + Borough filtering across Review first, log, CSV, and handoff
+const overgrownFilter = {borough: "", problem: "Overgrown Tree/Branches"};
+const overgrownScoped = focusRows(rows, overgrownFilter, null);
+const overgrownReviewDpr = reviewGroups(overgrownScoped, "agency").groups.find(g => g.agency === "DPR");
+const overgrownLogDpr = focusRows(overgrownScoped, {}, {agency: "DPR", problem: null});
+const overgrownCsvDpr = toCsv(overgrownLogDpr, fileAsOf).split("\r\n");
+const overgrownHandoff = handoffText(
+  {...overgrownReviewDpr, problem: overgrownFilter.problem},
+  {borough: null, asOf: fileAsOf, dayCount: distinct(rows, "day").length},
+);
+console.log("Overgrown Tree/Branches DPR unresolved:", overgrownReviewDpr.unresolved, "of", overgrownReviewDpr.total);
+assert.equal(overgrownReviewDpr.unresolved, 36);
+assert.equal(overgrownLogDpr.length, 36);
+assert.equal(overgrownCsvDpr.length - 1, 36);
+assert.ok(overgrownHandoff.startsWith("DPR · Overgrown Tree/Branches: 36 of " + overgrownReviewDpr.total));
+
+const queensProblemFilter = {borough: "QUEENS", problem: "Overgrown Tree/Branches"};
+const queensScoped = focusRows(rows, queensProblemFilter, null);
+const queensDprGroup = reviewGroups(queensScoped, "agency").groups.find(g => g.agency === "DPR");
+const queensDprLog = focusRows(queensScoped, {}, {agency: "DPR", problem: null});
+const queensDprCsv = toCsv(queensDprLog, fileAsOf).split("\r\n");
+const queensDprHandoff = handoffText(
+  {...queensDprGroup, problem: queensProblemFilter.problem},
+  {borough: "QUEENS", asOf: fileAsOf, dayCount: distinct(rows, "day").length},
+);
+console.log("QUEENS + Overgrown Tree/Branches DPR unresolved:", queensDprGroup.unresolved, "of", queensDprGroup.total);
+assert.equal(queensDprLog.length, queensDprGroup.unresolved);
+assert.equal(queensDprCsv.length - 1, queensDprGroup.unresolved);
+assert.ok(queensDprHandoff.startsWith(
+  `DPR · Overgrown Tree/Branches · QUEENS: ${queensDprGroup.unresolved} of ${queensDprGroup.total}`,
+));
+
+console.log("PART 1 FILTER CONSISTENCY PASSED");
