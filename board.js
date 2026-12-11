@@ -431,6 +431,29 @@ function clearFocus() {
   updateSortLabels();
 }
 
+function showChartCaptions(visible) {
+  const boroughEntries = byBorough(visible);
+  const dayEntries = daily(visible);
+
+  const boroughCaption = byId("borough-caption");
+  if (boroughEntries.length) {
+    boroughCaption.hidden = false;
+    boroughCaption.textContent = "Raw counts, not adjusted for population or problem mix; see Compare boroughs.";
+  } else {
+    boroughCaption.hidden = true;
+    boroughCaption.textContent = "";
+  }
+
+  const dayCaption = byId("day-caption");
+  if (dayEntries.length && qualityNotes(requests).flatDays) {
+    dayCaption.hidden = false;
+    dayCaption.textContent = "Each sampled day is capped at the same number of requests, so equal bars carry no information.";
+  } else {
+    dayCaption.hidden = true;
+    dayCaption.textContent = "";
+  }
+}
+
 function render() {
   const visible = scopedRows();
   const problemRows = focusRows(requests, {problem: problem.value}, null);
@@ -445,6 +468,7 @@ function render() {
   showBoroughCompare(problemRows);
   boroughChart(byId("borough-chart"), byBorough(visible));
   dayChart(byId("day-chart"), daily(visible));
+  showChartCaptions(visible);
   showFocusBanner(currentLogRows.length, visible);
   byId("download-csv").disabled = currentLogRows.length === 0;
   showTable(currentLogRows);

@@ -1,4 +1,4 @@
-# City 311 Dashboard
+# City 311 Connect
 
 A static, zero-dependency vanilla JS dashboard for morning 311 operations triage. It supports one core decision: **which agency (or agency + problem) desk to review first** based on default **% unresolved** ranking (with options to sort by unresolved count or oldest unresolved age), while flagging sample limits and cross-borough differences.
 
@@ -8,7 +8,7 @@ A static, zero-dependency vanilla JS dashboard for morning 311 operations triage
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open `http://127.0.0.1:8000/`. The dashboard loads `data/requests.csv` (`8,000` NYC 311 rows) automatically. Use **Open CSV** to inspect another extract locally in the browser; required columns (case-insensitive, NYC Open Data aliases supported) are `Unique Key`, `Created Date`, `Closed Date`, `Agency`, `Problem` (`Complaint Type`), `Borough`, and `Status`. Both US (`MM/DD/YYYY hh:mm:ss AM/PM`) and ISO (`YYYY-MM-DDTHH:MM:SS.sss`) timestamps without timezone offsets are accepted. If a load fails, the status line names the missing column or bad row and previously loaded data stays visible.
+Open `http://127.0.0.1:8000/`. The dashboard loads `data/requests.csv` (`8,000` NYC 311 rows) automatically. Use **Open CSV** to inspect another extract locally in the browser; required columns (case-insensitive, NYC Open Data aliases supported) are `Unique Key`, `Created Date`, `Closed Date`, `Agency`, `Problem` (`Complaint Type`), `Borough`, and `Status`. Both US (`MM/DD/YYYY hh:mm:ss AM/PM`) and ISO (`YYYY-MM-DDTHH:MM:SS.sss` with optional trailing `Z`) timestamps without numeric timezone offsets are accepted; unreadable dates are flagged and excluded from day charts, ages, and close-time stats. If a load fails, the status line names the missing column or bad row and previously loaded data stays visible.
 
 ## Panels
 

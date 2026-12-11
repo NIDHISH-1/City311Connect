@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>City 311 Dashboard</title>
+  <title>City 311 Connect</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="board.js"></script>
 </head>
@@ -11,7 +12,7 @@
   <header class="masthead">
     <div class="wrap header-row">
       <div>
-        <h1>City 311 Dashboard</h1>
+        <h1>City 311 Connect</h1>
         <p id="source-name">NYC service requests</p>
       </div>
       <label for="upload" class="file-button">
@@ -89,10 +90,12 @@
       <section class="panel">
         <h2>Requests by borough</h2>
         <div id="borough-chart"></div>
+        <p id="borough-caption" class="review-note chart-caption" hidden></p>
       </section>
       <section class="panel">
         <h2>Requests by day</h2>
         <div id="day-chart"></div>
+        <p id="day-caption" class="review-note chart-caption" hidden></p>
       </section>
     </div>
     <section class="panel request-panel" id="request-panel">

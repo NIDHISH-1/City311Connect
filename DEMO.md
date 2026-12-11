@@ -44,7 +44,7 @@
    A row is unresolved if `Status` (trimmed, lowercased) is not `"closed"` or its `Closed Date` is blank/unparseable (`296` rows). Measuring age against the file's latest timestamp (**Dec 4, 2026**) instead of today's clock keeps historical extracts reproducible and prevents stale files from falsely aging over time.
 
 4. **How do you handle another extract (for example, direct NYC Open Data API CSV)?**
-   `csv.js` matches headers case-insensitively with NYC API aliases (`unique_key`, `created_date`, `closed_date`, `complaint_type`), `counts.js` parses both US and ISO (`YYYY-MM-DDTHH:MM:SS.sss`) timestamps without timezone offsets, and `board.js` reports missing columns or bad row counts in the status line while keeping previously loaded data visible.
+   `csv.js` matches headers case-insensitively with NYC API aliases (`unique_key`, `created_date`, `closed_date`, `complaint_type`), `counts.js` parses both US and ISO (`YYYY-MM-DDTHH:MM:SS.sss` with optional trailing `Z`) timestamps without numeric offsets, and `board.js` flags unreadable dates or reports missing columns / bad row counts in the status line while keeping previously loaded data visible.
 
 5. **What is not covered by this dataset or dashboard?**
    The sample only captures the first `2,000` early-morning requests on `4` days in August 2026 (`12:00 AM–8:51 AM`), has no population or staff-capacity denominator, and **Compare within** only adjusts for **agency** (not problem mix within an agency, though you can combine it with the **Problem** dropdown). Close-time stats exclude `257` blank closed dates and `11` rows with `Closed Date < Created Date`.

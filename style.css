@@ -171,6 +171,9 @@ button:disabled {
   color: #405b66;
   font-size: .86rem;
 }
+.chart-caption {
+  margin-top: .55rem;
+}
 #review-small,
 #review-caveat,
 #review-age-note {
